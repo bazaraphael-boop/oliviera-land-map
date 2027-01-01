@@ -517,9 +517,14 @@ const Dashboard = () => {
         {/* La concession entière, à l'échelle : ce qui est vendu et ce qui reste */}
         <section aria-label="Occupation de la concession" className="mb-5 rounded-xl border border-border bg-card p-5 sm:p-6">
           <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
-            <p className="text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">
-              {ha(stats.remainingHectares)} ha <span className="text-lg font-normal text-muted-foreground sm:text-xl">encore disponibles</span>
-            </p>
+            <div>
+              <p className="text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">
+                {ha(stats.totalHectaresEpuises)} ha <span className="text-lg font-normal text-muted-foreground sm:text-xl">vendus au total</span>
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                soit environ {stats.totalQuotasEpuisesParcelles.toLocaleString("fr-FR")} parcelles
+              </p>
+            </div>
             <p className="text-muted-foreground">sur {ha(stats.totalHectaresConcession)} ha de concession</p>
           </div>
           <div className="mt-5 flex h-4 gap-0.5 overflow-hidden rounded-full bg-muted" role="img"
