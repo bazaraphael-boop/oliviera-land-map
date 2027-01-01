@@ -1,6 +1,5 @@
 import { Chiffres } from "@/components/Chiffres";
 import { afficherRmb } from "@/lib/rmbSuite";
-import { estGratuit, Gratuit } from "@/components/Tableau";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -325,11 +324,10 @@ export function BuyerDetailsDialog({
                     ...acheteur.parcelles.map((p) => ({ ...p, nom: p.numero, taille: `${Number(p.surface || 600).toLocaleString("fr-FR")} m²`, lieu: p.hectares?.name || "Parcelle seule" })),
                   ].map((t) => {
                     const rmb = afficherRmb(t.rmb_number);
-                    const gratuit = estGratuit(t);
                     const aRenseigner = t.sale_type === "a_renseigner" || !t.sale_type;
-                    const reste = gratuit ? 0 : Number(t.remaining_amount || 0);
+                    const reste = Number(t.remaining_amount || 0);
                     return (
-                      <li key={t.id} className={`-mx-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-1 px-3 py-3 text-sm ${gratuit ? "bg-violet-100/70 dark:bg-violet-500/15" : ""}`}>
+                      <li key={t.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 py-3 text-sm first:pt-0 last:pb-0">
                         <div className="min-w-0">
                           <p className="font-semibold text-foreground">{t.nom}</p>
                           <p className="text-muted-foreground">
@@ -338,7 +336,7 @@ export function BuyerDetailsDialog({
                         </div>
                         <div className="text-right">
                           <p className="font-medium tabular-nums">
-                            {gratuit ? <Gratuit /> : aRenseigner && !Number(t.prix) ? <span className="text-amber-700 dark:text-amber-400">Prix à renseigner</span> : `${Number(t.prix || 0).toLocaleString("fr-FR")} USD`}
+                            {aRenseigner && !Number(t.prix) ? <span className="text-amber-700 dark:text-amber-400">Prix à renseigner</span> : `${Number(t.prix || 0).toLocaleString("fr-FR")} USD`}
                           </p>
                           {reste > 0 && <p className="font-medium tabular-nums text-destructive">Reste {reste.toLocaleString("fr-FR")} USD</p>}
                         </div>

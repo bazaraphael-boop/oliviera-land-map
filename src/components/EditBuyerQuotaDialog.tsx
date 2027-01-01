@@ -85,10 +85,9 @@ interface EditBuyerQuotaDialogProps {
   onSuccess?: () => void;
 }
 
-const cleanSaleType = (v?: string | null): "normal" | "onereux" | null => {
+const cleanSaleType = (v?: string | null): "normal" | null => {
   const t = (v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   if (t === "normal") return "normal";
-  if (t === "onereux") return "onereux";
   return null;
 };
 

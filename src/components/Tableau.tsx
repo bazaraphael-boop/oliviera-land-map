@@ -32,19 +32,11 @@ interface Props<T> {
   onLigne?: (ligne: T) => void;
   /** Ligne qui demande une correction. */
   alerte?: (ligne: T) => boolean;
-  /** Terrain donné à titre gratuit : ligne violette, pour le repérer d'un coup d'œil. */
-  gratuit?: (ligne: T) => boolean;
   selection?: { choisie: (ligne: T) => boolean; basculer: (ligne: T) => void; libelle: (ligne: T) => string };
   parPage?: number;
   /** Quand ce texte change (filtre, recherche), on revient au début de la liste. */
   filtre?: string;
 }
-
-const FOND_GRATUIT = "bg-violet-100/70 hover:bg-violet-100 dark:bg-violet-500/15 dark:hover:bg-violet-500/25";
-
-/** L'application enregistre « onereux » pour un terrain donné à titre gratuit. */
-export const estGratuit = (t: { sale_type?: string | null; status?: string | null; buyer_name?: string | null }) =>
-  (t.sale_type === "onereux" || t.sale_type === "onéreux") && !(t.status === "disponible" && !t.buyer_name);
 
 const comparer = (a: string | number | null | undefined, b: string | number | null | undefined) => {
   const videA = a === null || a === undefined || a === "";
@@ -56,7 +48,7 @@ const comparer = (a: string | number | null | undefined, b: string | number | nu
 
 /** Le tableau de toute l'application : mêmes titres, mêmes hauteurs, mêmes gestes partout. */
 export function Tableau<T>({
-  nom, colonnes, lignes, cle, unite, vide, onLigne, alerte, gratuit, selection, parPage = 50, filtre = "",
+  nom, colonnes, lignes, cle, unite, vide, onLigne, alerte, selection, parPage = 50, filtre = "",
 }: Props<T>) {
   const telephone = useIsMobile();
   const [tri, setTri] = useState<{ colonne: number; descendant: boolean } | null>(null);
@@ -90,7 +82,7 @@ export function Tableau<T>({
     if (e.key === "Enter" && e.target === e.currentTarget) onLigne?.(ligne);
   };
   const teinte = (ligne: T) =>
-    gratuit?.(ligne) ? FOND_GRATUIT : alerte?.(ligne) ? "bg-destructive/5 hover:bg-destructive/10" : undefined;
+    alerte?.(ligne) ? "bg-destructive/5 hover:bg-destructive/10" : undefined;
   const caseACocher = (ligne: T) => selection && (
     <Checkbox checked={selection.choisie(ligne)} onCheckedChange={() => selection.basculer(ligne)} aria-label={selection.libelle(ligne)} />
   );
@@ -193,7 +185,6 @@ const COULEURS = {
   rouge: "bg-red-600",
   bleu: "bg-blue-600",
   gris: "bg-muted-foreground/50",
-  violet: "bg-violet-600",
 } as const;
 
 /** Un état : toujours une couleur et un mot, jamais la couleur seule. */
@@ -210,11 +201,6 @@ export const Principal = ({ children, detail }: { children: ReactNode; detail?: 
     <span className="block break-words font-semibold text-foreground">{children}</span>
     {detail && <span className="mt-0.5 block break-words text-sm text-muted-foreground">{detail}</span>}
   </>
-);
-
-/** Le mot « Gratuit », toujours dans la même couleur. */
-export const Gratuit = ({ children = "Gratuit" }: { children?: ReactNode }) => (
-  <span className="font-medium text-violet-800 dark:text-violet-300">{children}</span>
 );
 
 /** Case sans valeur. */

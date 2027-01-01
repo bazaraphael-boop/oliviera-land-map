@@ -1,5 +1,4 @@
 import { Card } from "@/components/ui/card";
-import { estGratuit, Gratuit } from "@/components/Tableau";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -152,8 +151,6 @@ export function BuyerCard({
         cls: "text-muted-foreground",
       };
 
-  const toutGratuit = totalItemsCount > 0 && [...acheteur.parcelles, ...acheteur.hectares].every((t) => estGratuit(t));
-
   const summary = [
     acheteur.nombreParcelles > 0
       ? `${acheteur.nombreParcelles} parcelle${acheteur.nombreParcelles > 1 ? "s" : ""}`
@@ -165,7 +162,7 @@ export function BuyerCard({
 
   return (
     <Card
-      className={`group hover:border-primary/40 transition-colors cursor-pointer ${toutGratuit ? "border-violet-300 bg-violet-100/70 dark:border-violet-500/40 dark:bg-violet-500/15" : "bg-card"}`}
+      className="group bg-card hover:border-primary/40 transition-colors cursor-pointer"
       onClick={onShowDetails}
     >
       <div className="flex items-center gap-3 p-3 sm:px-4">
@@ -215,7 +212,7 @@ export function BuyerCard({
         {/* Résumé chiffré */}
         <div className="hidden md:block text-right shrink-0">
           <p className="text-sm font-semibold text-foreground tabular-nums">
-            {toutGratuit ? <Gratuit /> : isAllPending ? "—" : `${acheteur.totalAchat.toLocaleString("fr-FR")} USD`}
+            {isAllPending ? "—" : `${acheteur.totalAchat.toLocaleString("fr-FR")} USD`}
           </p>
           <p className="text-xs text-muted-foreground">{summary}</p>
         </div>

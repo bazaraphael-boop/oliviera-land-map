@@ -1,3 +1,4 @@
+import { lireVentes } from "@/lib/typeVente";
 import { useEffect, useState, useMemo, useDeferredValue } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +15,7 @@ import {
   ChevronDown, ChevronUp, UserCheck
 } from "lucide-react";
 import { toast } from "sonner";
-import { estGratuit, Etat, Gratuit, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { Jauge } from "@/components/Chiffres";
 import { PaymentHistory } from "@/components/PaymentHistory";
 import { estEchelonnee } from "@/lib/versements";
@@ -76,7 +77,7 @@ interface Hectare {
 }
 
 const resteHectare = (h: { status: string; sale_type?: string | null; remaining_amount?: number | null }) =>
-  h.status === "vendu" && h.sale_type !== "onereux" ? Math.max(0, Number(h.remaining_amount || 0)) : 0;
+  h.status === "vendu" ? Math.max(0, Number(h.remaining_amount || 0)) : 0;
 
 const Hectares = () => {
   const navigate = useNavigate();
@@ -241,7 +242,7 @@ const Hectares = () => {
         .order("name", { ascending: true });
 
       if (error) throw error;
-      setHectares((data as any) || []);
+      setHectares(lireVentes(data as any));
 
       // Récupérer le nombre de parcelles par hectare
       if (data && data.length > 0) {
@@ -273,11 +274,10 @@ const Hectares = () => {
     try {
       // Déterminer si c'est une vente (si un nom d'acheteur est fourni)
       const isVente = formData.buyer_name.trim() !== "";
-      const isOnereux = isVente && formData.sale_type === "onereux";
       const isARenseigner = isVente && formData.sale_type === "a_renseigner";
-      const prix = (isOnereux || isARenseigner) ? 0 : (parseFloat(formData.prix) || 0);
-      const amountPaid = (isOnereux || isARenseigner) ? 0 : (parseFloat(formData.amount_paid) || (formData.payment_type === "total" ? prix : 0));
-      const remainingAmount = (isOnereux || isARenseigner) ? 0 : (formData.payment_type === "partiel" ? prix - amountPaid : 0);
+      const prix = isARenseigner ? 0 : (parseFloat(formData.prix) || 0);
+      const amountPaid = isARenseigner ? 0 : (parseFloat(formData.amount_paid) || (formData.payment_type === "total" ? prix : 0));
+      const remainingAmount = isARenseigner ? 0 : (formData.payment_type === "partiel" ? prix - amountPaid : 0);
       
       const hectareData = {
         name: formData.name,
@@ -293,7 +293,7 @@ const Hectares = () => {
         buyer_email: isVente ? formData.buyer_email || null : null,
         sale_type: isVente ? (isARenseigner ? null : formData.sale_type) : null,
         purchase_type: isVente ? formData.purchase_type : null,
-        payment_type: isVente ? ((isOnereux || isARenseigner) ? "total" : formData.payment_type) : null,
+        payment_type: isVente ? (isARenseigner ? "total" : formData.payment_type) : null,
         amount_paid: isVente ? amountPaid : 0,
         remaining_amount: isVente ? remainingAmount : 0,
         sale_date: isVente ? (isARenseigner ? null : new Date().toISOString()) : null,
@@ -384,7 +384,7 @@ const Hectares = () => {
         .order("numero");
 
       if (error) throw error;
-      setParcelles(data || []);
+      setParcelles(lireVentes(data));
     } catch (error) {
       console.error("Erreur:", error);
       toast.error("Erreur lors du chargement des parcelles");
@@ -535,11 +535,10 @@ const Hectares = () => {
     try {
       setAddParcelleSubmitting(true);
       const isVente = addParcelleForm.status === "vendu" || Boolean(addParcelleForm.buyer_name?.trim());
-      const isOnereux = isVente && addParcelleForm.sale_type === "onereux";
       const isARenseigner = isVente && addParcelleForm.sale_type === "a_renseigner";
-      const prix = (isOnereux || isARenseigner) ? 0 : (parseFloat(addParcelleForm.prix) || 0);
-      const amountPaid = (isOnereux || isARenseigner) ? 0 : (parseFloat(addParcelleForm.amount_paid) || (addParcelleForm.payment_type === "total" ? prix : 0));
-      const remainingAmount = (isOnereux || isARenseigner) ? 0 : (addParcelleForm.payment_type === "partiel" ? Math.max(0, prix - amountPaid) : 0);
+      const prix = isARenseigner ? 0 : (parseFloat(addParcelleForm.prix) || 0);
+      const amountPaid = isARenseigner ? 0 : (parseFloat(addParcelleForm.amount_paid) || (addParcelleForm.payment_type === "total" ? prix : 0));
+      const remainingAmount = isARenseigner ? 0 : (addParcelleForm.payment_type === "partiel" ? Math.max(0, prix - amountPaid) : 0);
 
       const payload: any = {
         hectare_id: selectedHectare.id,
@@ -561,7 +560,7 @@ const Hectares = () => {
         buyer_birth_date: isVente ? (addParcelleForm.buyer_birth_date || null) : null,
         sale_type: isVente ? (isARenseigner ? null : addParcelleForm.sale_type) : null,
         purchase_type: "parcelle",
-        payment_type: isVente ? ((isOnereux || isARenseigner) ? "total" : addParcelleForm.payment_type) : null,
+        payment_type: isVente ? (isARenseigner ? "total" : addParcelleForm.payment_type) : null,
         amount_paid: isVente ? amountPaid : 0,
         remaining_amount: isVente ? remainingAmount : 0,
         sale_date: isVente ? (isARenseigner ? null : new Date().toISOString()) : null,
@@ -692,11 +691,10 @@ const Hectares = () => {
     try {
       setEditParcelleInHectareSubmitting(true);
       const isVente = editParcelleInHectareForm.status === "vendu" || Boolean(editParcelleInHectareForm.buyer_name?.trim());
-      const isOnereux = isVente && editParcelleInHectareForm.sale_type === "onereux";
       const isARenseigner = isVente && editParcelleInHectareForm.sale_type === "a_renseigner";
-      const prix = (isOnereux || isARenseigner) ? 0 : (parseFloat(editParcelleInHectareForm.prix) || 0);
-      const amountPaid = (isOnereux || isARenseigner) ? 0 : (parseFloat(editParcelleInHectareForm.amount_paid) || (editParcelleInHectareForm.payment_type === "total" ? prix : 0));
-      const remainingAmount = (isOnereux || isARenseigner) ? 0 : (editParcelleInHectareForm.payment_type === "partiel" ? Math.max(0, prix - amountPaid) : 0);
+      const prix = isARenseigner ? 0 : (parseFloat(editParcelleInHectareForm.prix) || 0);
+      const amountPaid = isARenseigner ? 0 : (parseFloat(editParcelleInHectareForm.amount_paid) || (editParcelleInHectareForm.payment_type === "total" ? prix : 0));
+      const remainingAmount = isARenseigner ? 0 : (editParcelleInHectareForm.payment_type === "partiel" ? Math.max(0, prix - amountPaid) : 0);
 
       const updateData: any = {
         numero: editParcelleInHectareForm.numero.trim(),
@@ -716,7 +714,7 @@ const Hectares = () => {
         buyer_birth_place: isVente ? (editParcelleInHectareForm.buyer_birth_place.trim() || null) : null,
         buyer_birth_date: isVente ? (editParcelleInHectareForm.buyer_birth_date || null) : null,
         sale_type: isVente ? (isARenseigner ? null : editParcelleInHectareForm.sale_type) : null,
-        payment_type: isVente ? ((isOnereux || isARenseigner) ? "total" : editParcelleInHectareForm.payment_type) : null,
+        payment_type: isVente ? (isARenseigner ? "total" : editParcelleInHectareForm.payment_type) : null,
         amount_paid: isVente ? amountPaid : 0,
         remaining_amount: isVente ? remainingAmount : 0,
         sale_date: isVente ? (isARenseigner ? null : new Date().toISOString()) : null,
@@ -1040,7 +1038,6 @@ const Hectares = () => {
                           className="w-full h-10 px-3 rounded-md border border-input bg-background mt-1"
                         >
                           <option value="normal">Vente normale</option>
-                          <option value="onereux">À titre gratuit</option>
                           <option value="a_renseigner">À renseigner</option>
                         </select>
                       </div>
@@ -1055,7 +1052,7 @@ const Hectares = () => {
                             </p>
                           </div>
                         </div>
-                      ) : formData.sale_type !== "onereux" ? (
+                      ) : (
                         <>
                           <div>
                             <Label className="text-sm font-medium">Type de paiement</Label>
@@ -1083,7 +1080,7 @@ const Hectares = () => {
                             </div>
                           )}
                         </>
-                      ) : null}
+                      )}
                     </div>
                   </div>
                 )}
@@ -1136,7 +1133,6 @@ const Hectares = () => {
           unite={["hectare", "hectares"]}
           filtre={searchTerm}
           onLigne={handleOpenParcelles}
-          gratuit={(t) => estGratuit(t)}
           vide={searchTerm ? "Aucun hectare ne correspond à votre recherche." : "Aucun hectare pour le moment."}
           colonnes={[
             {
@@ -1168,8 +1164,7 @@ const Hectares = () => {
             },
             {
               titre: "Prix (USD)", nombre: true, tri: (h) => Number(h.prix) || null,
-              rendu: (h) => estGratuit(h) ? <Gratuit />
-                : Number(h.prix) > 0 ? montant(h.prix)
+              rendu: (h) => Number(h.prix) > 0 ? montant(h.prix)
                 : h.status === "vendu" ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span> : <Rien />,
             },
             {
@@ -1299,7 +1294,7 @@ const Hectares = () => {
                 </DialogHeader>
 
                 <div className="py-4 space-y-5">
-                  {hectareOuvert && hectareOuvert.status === "vendu" && !estGratuit(hectareOuvert) && Number(hectareOuvert.prix) > 0 && (
+                  {hectareOuvert && hectareOuvert.status === "vendu" && Number(hectareOuvert.prix) > 0 && (
                     <PaymentHistory
                       hectareIds={[hectareOuvert.id]}
                       titre={`Versements de ${hectareOuvert.buyer_name || hectareOuvert.name}`}
@@ -1466,9 +1461,7 @@ const Hectares = () => {
                             onClick={() => handleParcelleClick(parcelle.numero)}
                             className={`
                               p-3 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between gap-2 shadow-xs hover:shadow-md hover:scale-[1.01] min-h-[110px] sm:min-h-[120px]
-                              ${estGratuit(parcelle)
-                                ? 'bg-violet-100/70 border-violet-300 dark:bg-violet-500/15 dark:border-violet-500/40 text-foreground'
-                                : isVendu 
+                              ${isVendu 
                                 ? 'bg-rose-500/10 border-rose-300 dark:border-rose-900/40 text-foreground' 
                                 : 'bg-emerald-500/10 border-emerald-300 dark:border-emerald-900/40 text-foreground'}
                               ${hasDuplicateRMB ? 'ring-2 ring-red-600 ring-offset-1' : ''}
@@ -1482,14 +1475,12 @@ const Hectares = () => {
                               <Badge
                                 variant="outline"
                                 className={`text-xs px-1.5 py-0 font-semibold ${
-                                  estGratuit(parcelle)
-                                    ? 'bg-violet-500/20 text-violet-800 dark:text-violet-300 border-violet-500/30'
-                                    : isVendu 
+                                  isVendu 
                                     ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/30' 
                                     : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
                                 }`}
                               >
-                                {estGratuit(parcelle) ? 'Gratuite' : isVendu ? 'Vendue' : 'Libre'}
+                                {isVendu ? 'Vendue' : 'Libre'}
                               </Badge>
                             </div>
 
@@ -1552,14 +1543,13 @@ const Hectares = () => {
                           rendu: (p) => !p.rmb_number ? <Rien /> : duplicateRMBs.includes(p.rmb_number)
                             ? <Etat couleur="rouge">{p.rmb_number}, utilisé plusieurs fois</Etat> : p.rmb_number,
                         },
-                        { titre: "État", tri: (p) => p.status, rendu: (p) => estGratuit(p) ? <Etat couleur="violet">Gratuite</Etat> : p.status === "vendu" ? <Etat couleur="bleu">Vendue</Etat> : <Etat couleur="vert">Disponible</Etat> },
+                        { titre: "État", tri: (p) => p.status, rendu: (p) => p.status === "vendu" ? <Etat couleur="bleu">Vendue</Etat> : <Etat couleur="vert">Disponible</Etat> },
                         { titre: "Action", action: true, rendu: (p) => <Button variant="outline" size="sm" className="h-9" onClick={() => handleParcelleClick(p.numero)}>Ouvrir</Button> },
                       ] as Colonne<any>[]}
                       lignes={displayedParcelles}
                       cle={(p) => p.id}
                       unite={["parcelle", "parcelles"]}
                       onLigne={(p) => handleParcelleClick(p.numero)}
-                      gratuit={(t) => estGratuit(t)}
                       vide={parcelles.length === 0 ? "Cet hectare n'est pas découpé en parcelles." : "Aucune parcelle dans cette liste."}
                       filtre={parcelleFilter}
                     />
@@ -1721,7 +1711,7 @@ const Hectares = () => {
                     </div>
                   )}
 
-                  {selectedParcelle?.id && !estGratuit(selectedParcelle) && Number(selectedParcelle.prix) > 0 && (
+                  {selectedParcelle?.id && Number(selectedParcelle.prix) > 0 && (
                     <PaymentHistory
                       parcelleIds={[selectedParcelle.id]}
                       masquerSiVide={!estEchelonnee(selectedParcelle)}
@@ -2159,7 +2149,6 @@ const Hectares = () => {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="normal">Normale</SelectItem>
-                          <SelectItem value="onereux">À titre onéreux</SelectItem>
                           <SelectItem value="a_renseigner">À renseigner</SelectItem>
                         </SelectContent>
                       </Select>
@@ -2173,7 +2162,7 @@ const Hectares = () => {
                         value={addParcelleForm.prix}
                         onChange={(e) => setAddParcelleForm({ ...addParcelleForm, prix: e.target.value })}
                         placeholder="0"
-                        disabled={addParcelleForm.sale_type === "onereux" || addParcelleForm.sale_type === "a_renseigner"}
+                        disabled={addParcelleForm.sale_type === "a_renseigner"}
                         className="mt-1 h-8 text-xs"
                       />
                     </div>
@@ -2183,7 +2172,7 @@ const Hectares = () => {
                       <Select
                         value={addParcelleForm.payment_type}
                         onValueChange={(val) => setAddParcelleForm({ ...addParcelleForm, payment_type: val })}
-                        disabled={addParcelleForm.sale_type === "onereux" || addParcelleForm.sale_type === "a_renseigner"}
+                        disabled={addParcelleForm.sale_type === "a_renseigner"}
                       >
                         <SelectTrigger className="mt-1 h-8 text-xs">
                           <SelectValue />
@@ -2196,7 +2185,7 @@ const Hectares = () => {
                     </div>
                   </div>
 
-                  {addParcelleForm.payment_type === "partiel" && addParcelleForm.sale_type !== "onereux" && addParcelleForm.sale_type !== "a_renseigner" && (
+                  {addParcelleForm.payment_type === "partiel" && addParcelleForm.sale_type !== "a_renseigner" && (
                     <div className="grid grid-cols-2 gap-3 p-2.5 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
                       <div>
                         <Label className="text-xs font-medium text-yellow-800 dark:text-yellow-300">Montant payé (USD)</Label>
@@ -2545,7 +2534,6 @@ const Hectares = () => {
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="normal">Normale</SelectItem>
-                          <SelectItem value="onereux">À titre onéreux</SelectItem>
                           <SelectItem value="a_renseigner">À renseigner</SelectItem>
                         </SelectContent>
                       </Select>
@@ -2559,7 +2547,7 @@ const Hectares = () => {
                         value={editParcelleInHectareForm.prix}
                         onChange={(e) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, prix: e.target.value })}
                         placeholder="0"
-                        disabled={editParcelleInHectareForm.sale_type === "onereux" || editParcelleInHectareForm.sale_type === "a_renseigner"}
+                        disabled={editParcelleInHectareForm.sale_type === "a_renseigner"}
                         className="mt-1 h-8 text-xs"
                       />
                     </div>
@@ -2569,7 +2557,7 @@ const Hectares = () => {
                       <Select
                         value={editParcelleInHectareForm.payment_type}
                         onValueChange={(val) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, payment_type: val })}
-                        disabled={editParcelleInHectareForm.sale_type === "onereux" || editParcelleInHectareForm.sale_type === "a_renseigner"}
+                        disabled={editParcelleInHectareForm.sale_type === "a_renseigner"}
                       >
                         <SelectTrigger className="mt-1 h-8 text-xs">
                           <SelectValue />
@@ -2582,7 +2570,7 @@ const Hectares = () => {
                     </div>
                   </div>
 
-                  {editParcelleInHectareForm.payment_type === "partiel" && editParcelleInHectareForm.sale_type !== "onereux" && editParcelleInHectareForm.sale_type !== "a_renseigner" && (
+                  {editParcelleInHectareForm.payment_type === "partiel" && editParcelleInHectareForm.sale_type !== "a_renseigner" && (
                     <div className="grid grid-cols-2 gap-3 p-2.5 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
                       <div>
                         <Label className="text-xs font-medium text-yellow-800 dark:text-yellow-300">Montant payé (USD)</Label>

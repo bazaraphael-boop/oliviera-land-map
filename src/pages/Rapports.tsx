@@ -1,3 +1,4 @@
+import { lireVentes } from "@/lib/typeVente";
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,7 +52,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { construireSuite, memeRmb, type EntreeRmb } from "@/lib/suiteRmb";
-import { estGratuit, Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
 import { BuyerQuotaSuggestion } from "@/components/BuyerQuotaSuggestion";
 import { Chiffres } from "@/components/Chiffres";
@@ -107,7 +108,7 @@ const Rapports = () => {
   });
   const [hectareStats, setHectareStats] = useState<HectareStats[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null); // format: "YYYY-MM" or null for all
-  const [selectedSaleType, setSelectedSaleType] = useState<string>("all"); // "all", "normal", "onereux"
+  const [selectedSaleType, setSelectedSaleType] = useState<string>("all"); // "all", "total", "partiel", "impaye", "a_renseigner"
   const [soldParcellesList, setSoldParcellesList] = useState<any[]>([]);
   const [soldHectaresList, setSoldHectaresList] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<"parcelles" | "hectares">("parcelles");
@@ -136,7 +137,7 @@ const Rapports = () => {
     newNumero: "",
     surface: 600,
     prix: 0,
-    saleType: "normal" as "normal" | "onereux" | "a_renseigner",
+    saleType: "normal" as "normal" | "a_renseigner",
     paymentType: "total" as "total" | "partiel",
     amountPaid: 0,
     saleDate: new Date().toISOString().split("T")[0],
@@ -209,19 +210,13 @@ const Rapports = () => {
     if (selectedSaleType === "all") return items;
     
     return items.filter(item => {
-      const isFree = item.sale_type === "onereux";
-      
-      if (selectedSaleType === "onereux") {
-        return isFree;
-      }
-
       const isARenseigner = item.sale_type === "a_renseigner" || (!item.sale_type && (item as any).status === "vendu");
 
       if (selectedSaleType === "a_renseigner") {
         return isARenseigner;
       }
       
-      if (isFree || isARenseigner) return false;
+      if (isARenseigner) return false;
       
       const price = Number(item.prix || 0);
       const paid = Number(item.amount_paid || 0);
@@ -264,22 +259,24 @@ const Rapports = () => {
       setLoading(true);
 
       // Récupérer toutes les parcelles
-      const { data: parcelles, error: parcellesError } = await supabase
+      const { data: lignesParcelles, error: parcellesError } = await supabase
         .from("parcelles")
         .select("*, hectares(id, name)");
 
       if (parcellesError) throw parcellesError;
       
-      setAllParcelles(parcelles || []);
+      const parcelles = lireVentes(lignesParcelles);
+      setAllParcelles(parcelles);
 
       // Récupérer tous les hectares vendus
-      const { data: hectares, error: hectaresError } = await supabase
+      const { data: lignesHectares, error: hectaresError } = await supabase
         .from("hectares")
         .select("*");
 
       if (hectaresError) throw hectaresError;
       
-      setAllHectares(hectares || []);
+      const hectares = lireVentes(lignesHectares);
+      setAllHectares(hectares);
 
       // Filtrer les ventes par période
       const allSoldParcelles = parcelles?.filter(p => p.status === "vendu") || [];
@@ -303,9 +300,9 @@ const Rapports = () => {
       const availableParcelles = parcelles?.filter(p => p.status === "disponible") || [];
       
       const totalRevenue = soldParcelles.reduce((sum, p) => {
-        return sum + (p.sale_type === 'onereux' ? 0 : (p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0)));
+        return sum + ((p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0)));
       }, 0) + soldHectares.reduce((sum, h) => {
-        return sum + (h.sale_type === 'onereux' ? 0 : (h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0)));
+        return sum + ((h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0)));
       }, 0);
       
       const allParcellesCount = parcelles?.reduce((sum, p) => sum + Math.max(1, Math.ceil(Number(p.surface || 600) / 600)), 0) || 0;
@@ -339,7 +336,7 @@ const Rapports = () => {
         const soldInHectare = filterBySaleType(filterByPeriod(allSoldInHectare));
         const totalParcellesInHectare = hectareParcelles.reduce((sum, p) => sum + Math.max(1, Math.ceil(Number(p.surface || 600) / 600)), 0);
         const soldCountInHectare = soldInHectare.reduce((sum, p) => sum + Math.max(1, Math.ceil(Number(p.surface || 600) / 600)), 0);
-        const revenueInHectare = soldInHectare.reduce((sum, p) => sum + (p.sale_type === 'onereux' ? 0 : (p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0))), 0);
+        const revenueInHectare = soldInHectare.reduce((sum, p) => sum + ((p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0))), 0);
         const salesRateInHectare = totalParcellesInHectare > 0
           ? (soldCountInHectare / totalParcellesInHectare) * 100
           : 0;
@@ -367,7 +364,7 @@ const Rapports = () => {
           const existing = salesByMonth.get(monthKey) || { ventes: 0, revenus: 0 };
           salesByMonth.set(monthKey, {
             ventes: existing.ventes + 1,
-            revenus: existing.revenus + (p.sale_type === 'onereux' ? 0 : (p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0)))
+            revenus: existing.revenus + ((p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0)))
           });
         }
       });
@@ -380,7 +377,7 @@ const Rapports = () => {
           const existing = salesByMonth.get(monthKey) || { ventes: 0, revenus: 0 };
           salesByMonth.set(monthKey, {
             ventes: existing.ventes + 1,
-            revenus: existing.revenus + (h.sale_type === 'onereux' ? 0 : (h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0)))
+            revenus: existing.revenus + ((h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0)))
           });
         }
       });
@@ -647,7 +644,6 @@ const Rapports = () => {
   }, [missingForm.itemType, missingForm.surface]);
 
   const calculatedRemaining = useMemo(() => {
-    if (missingForm.saleType === "onereux") return 0;
     if (missingForm.paymentType === "total") return 0;
     const p = Number(missingForm.prix || 0);
     const paid = Number(missingForm.amountPaid || 0);
@@ -698,20 +694,19 @@ const Rapports = () => {
     }
 
     const rmbTarget = selectedMissingEntry.rmbFormatted;
-    const isOnereux = missingForm.saleType === "onereux";
     const isARenseigner = missingForm.saleType === "a_renseigner";
-    const prix = (isOnereux || isARenseigner) ? 0 : Number(missingForm.prix || 0);
-    const amountPaid = (isOnereux || isARenseigner)
+    const prix = isARenseigner ? 0 : Number(missingForm.prix || 0);
+    const amountPaid = isARenseigner
       ? 0
       : missingForm.paymentType === "total"
       ? prix
       : Number(missingForm.amountPaid || 0);
-    const remainingAmount = (isOnereux || isARenseigner)
+    const remainingAmount = isARenseigner
       ? 0
       : missingForm.paymentType === "partiel"
       ? Math.max(0, prix - amountPaid)
       : 0;
-    const paymentType = (isOnereux || isARenseigner) ? "total" : missingForm.paymentType;
+    const paymentType = isARenseigner ? "total" : missingForm.paymentType;
     const saleDate = isARenseigner
       ? null
       : missingForm.saleDate ? new Date(missingForm.saleDate).toISOString() : new Date().toISOString();
@@ -1083,7 +1078,7 @@ const Rapports = () => {
       pdf.text(`Date: ${new Date().toLocaleDateString('fr-FR')}`, 105, yPos, { align: "center" });
       yPos += 5;
       const periodLabel = selectedMonth ? `Période : ${selectedMonth}` : "Période : Toutes";
-      const filterLabel = `Filtre : ${selectedSaleType === "all" ? "Toutes les transactions" : selectedSaleType === "a_renseigner" ? "À renseigner" : selectedSaleType === "onereux" ? "À titre gratuit" : selectedSaleType === "total" ? "Payé totalement" : selectedSaleType === "partiel" ? "Payé partiellement" : "Impayé"}`;
+      const filterLabel = `Filtre : ${selectedSaleType === "all" ? "Toutes les transactions" : selectedSaleType === "a_renseigner" ? "À renseigner" : selectedSaleType === "total" ? "Payé totalement" : selectedSaleType === "partiel" ? "Payé partiellement" : "Impayé"}`;
       pdf.text(`${periodLabel} | ${filterLabel}`, 105, yPos, { align: "center" });
       yPos += 15;
       
@@ -1168,7 +1163,7 @@ const Rapports = () => {
         
         let currentX = tableStartX;
         headers.forEach((header, i) => {
-          pdf.rect(currentX, yPos, colWidths[i], 8, 'F');
+          pdf.setFillColor(66, 135, 245); pdf.rect(currentX, yPos, colWidths[i], 8, 'F');
           pdf.text(header, currentX + 2, yPos + 5.5);
           currentX += colWidths[i];
         });
@@ -1241,9 +1236,11 @@ const Rapports = () => {
       pdf.rect(statusTableStartX, yPos, statusColWidth, 8, 'F');
       pdf.text("Statut", statusTableStartX + 2, yPos + 5.5);
       
+      pdf.setFillColor(66, 135, 245);
       pdf.rect(statusTableStartX + statusColWidth, yPos, statusColWidth, 8, 'F');
       pdf.text("Nombre", statusTableStartX + statusColWidth + 2, yPos + 5.5);
       
+      pdf.setFillColor(66, 135, 245);
       pdf.rect(statusTableStartX + statusColWidth * 2, yPos, statusColWidth, 8, 'F');
       pdf.text("Pourcentage", statusTableStartX + statusColWidth * 2 + 2, yPos + 5.5);
       
@@ -1284,23 +1281,23 @@ const Rapports = () => {
       pdf.text("LISTE DES ACHETEURS", 20, yPos);
       yPos += 10;
       
-      // Récupérer les acheteurs depuis les parcelles et hectares (vendus + onéreux)
-      const { data: parcellesWithBuyers } = await supabase
+      // Récupérer les acheteurs depuis les parcelles et hectares (le second filtre garde les anciennes ventes gratuites)
+      const { data: lignesParcelles } = await supabase
         .from("parcelles")
         .select("*, hectares(name)")
         .or("status.eq.vendu,sale_type.eq.onereux")
         .not("buyer_name", "is", null);
       
-      const { data: hectaresWithBuyers } = await supabase
+      const { data: lignesHectares } = await supabase
         .from("hectares")
         .select("*")
         .or("status.eq.sold,sale_type.eq.onereux")
         .not("buyer_name", "is", null);
       
-      const parcellesFiltered = [...filterBySaleType(filterByPeriod(parcellesWithBuyers || []))].sort((a, b) => 
+      const parcellesFiltered = [...filterBySaleType(filterByPeriod(lireVentes(lignesParcelles)))].sort((a, b) => 
         (a.numero || "").localeCompare(b.numero || "", undefined, { numeric: true, sensitivity: 'base' })
       );
-      const hectaresFiltered = [...filterBySaleType(filterByPeriod(hectaresWithBuyers || []))].sort((a, b) => 
+      const hectaresFiltered = [...filterBySaleType(filterByPeriod(lireVentes(lignesHectares)))].sort((a, b) => 
         (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: 'base' })
       );
 
@@ -1316,29 +1313,27 @@ const Rapports = () => {
       
       // Ajouter les acheteurs de parcelles
       parcellesFiltered.forEach(p => {
-        const saleTypeLabel = p.sale_type === "onereux" ? " (Gratuit)" : p.sale_type === "a_renseigner" ? " (À renseigner)" : "";
         buyers.push({
           name: p.buyer_name || "N/A",
           phone: p.buyer_phone || "N/A",
           email: p.buyer_email || "N/A",
-          type: `Parcelle${saleTypeLabel}`,
+          type: p.sale_type === "a_renseigner" || !p.sale_type ? "À renseigner" : "Parcelle",
           property: `${(p.hectares as any)?.name || "N/A"} - ${p.numero}`,
           prix: Number(p.prix || 0),
-          amount: p.sale_type === "onereux" ? 0 : (p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0))
+          amount: (p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0))
         });
       });
       
       // Ajouter les acheteurs d'hectares
       hectaresFiltered.forEach(h => {
-        const saleTypeLabel = h.sale_type === "onereux" ? " (Gratuit)" : h.sale_type === "a_renseigner" ? " (À renseigner)" : "";
         buyers.push({
           name: h.buyer_name || "N/A",
           phone: h.buyer_phone || "N/A",
           email: h.buyer_email || "N/A",
-          type: `Hectare${saleTypeLabel}`,
+          type: h.sale_type === "a_renseigner" || !h.sale_type ? "À renseigner" : "Hectare",
           property: h.name,
           prix: Number(h.prix || 0),
-          amount: h.sale_type === "onereux" ? 0 : (h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0))
+          amount: (h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0))
         });
       });
       
@@ -1358,7 +1353,7 @@ const Rapports = () => {
         pdf.setTextColor(255, 255, 255);
         let bx = 20;
         buyerHeaders.forEach((h, i) => {
-          pdf.rect(bx, yPos, buyerColWidths[i], 8, 'F');
+          pdf.setFillColor(66, 135, 245); pdf.rect(bx, yPos, buyerColWidths[i], 8, 'F');
           pdf.text(h, bx + 2, yPos + 5.5);
           bx += buyerColWidths[i];
         });
@@ -1372,12 +1367,7 @@ const Rapports = () => {
             yPos = 20;
           }
           
-          const isOnereux = buyer.type.includes("Gratuit");
-          if (isOnereux) {
-            pdf.setFillColor(255, 243, 224);
-          } else {
-            pdf.setFillColor(index % 2 === 0 ? 250 : 255, index % 2 === 0 ? 250 : 255, index % 2 === 0 ? 250 : 255);
-          }
+          pdf.setFillColor(index % 2 === 0 ? 250 : 255, index % 2 === 0 ? 250 : 255, index % 2 === 0 ? 250 : 255);
           
           bx = 20;
           buyerColWidths.forEach(w => { pdf.rect(bx, yPos, w, 8, 'FD'); bx += w; });
@@ -1388,19 +1378,9 @@ const Rapports = () => {
           pdf.text(buyer.property.substring(0, 14), 62, yPos + 5.5);
           pdf.text(buyer.phone.substring(0, 14), 92, yPos + 5.5);
           
-          if (isOnereux) {
-            pdf.setFont("helvetica", "bold");
-            pdf.setTextColor(180, 90, 0);
-            pdf.text("GRATUIT", 122, yPos + 5.5);
-            pdf.setTextColor(0, 0, 0);
-            pdf.setFont("helvetica", "normal");
-            pdf.text("-", 147, yPos + 5.5);
-            pdf.text("-", 167, yPos + 5.5);
-          } else {
-            pdf.text(buyer.type.substring(0, 10), 122, yPos + 5.5);
-            pdf.text(formatPrice(buyer.prix), 147, yPos + 5.5);
-            pdf.text(formatPrice(buyer.amount), 167, yPos + 5.5);
-          }
+          pdf.text(buyer.type, 122, yPos + 5.5);
+          pdf.text(buyer.prix > 0 ? formatPrice(buyer.prix) : "-", 147, yPos + 5.5);
+          pdf.text(buyer.prix > 0 ? formatPrice(buyer.amount) : "-", 172, yPos + 5.5);
           pdf.setFontSize(8);
           
           yPos += 8;
@@ -1441,8 +1421,8 @@ const Rapports = () => {
         });
       };
 
-      const { data: parcelles } = await supabase.from("parcelles").select("*, hectares(id, name)");
-      const { data: hectares } = await supabase.from("hectares").select("*");
+      const parcelles = lireVentes((await supabase.from("parcelles").select("*, hectares(id, name)")).data);
+      const hectares = lireVentes((await supabase.from("hectares").select("*")).data);
 
       const soldParcelles = [...filterBySaleType(filterMonth(parcelles?.filter(p => p.status === "vendu") || []))].sort((a, b) => 
         (a.numero || "").localeCompare(b.numero || "", undefined, { numeric: true, sensitivity: 'base' })
@@ -1451,8 +1431,8 @@ const Rapports = () => {
         (a.name || "").localeCompare(b.name || "", undefined, { numeric: true, sensitivity: 'base' })
       );
 
-      const totalRevenue = soldParcelles.reduce((s, p) => s + (p.sale_type === 'onereux' ? 0 : (p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0))), 0)
-        + soldHectares.reduce((s, h) => s + (h.sale_type === 'onereux' ? 0 : (h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0))), 0);
+      const totalRevenue = soldParcelles.reduce((s, p) => s + ((p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0))), 0)
+        + soldHectares.reduce((s, h) => s + ((h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0))), 0);
 
       const formatPrice = (price: number) => price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
@@ -1533,7 +1513,7 @@ const Rapports = () => {
         pdf.setTextColor(255, 255, 255);
         let cx = 20;
         headers.forEach((h, i) => {
-          pdf.rect(cx, yPos, colWidths[i], 8, 'F');
+          pdf.setFillColor(30, 60, 110); pdf.rect(cx, yPos, colWidths[i], 8, 'F');
           pdf.text(h, cx + 2, yPos + 5.5);
           cx += colWidths[i];
         });
@@ -1543,27 +1523,14 @@ const Rapports = () => {
 
         soldParcelles.forEach((p, idx) => {
           if (yPos > 270) { pdf.addPage(); yPos = 20; }
-          const isOnereux = p.sale_type === 'onereux';
-          if (isOnereux) {
-            pdf.setFillColor(255, 243, 224);
-          } else {
-            pdf.setFillColor(idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 250 : 255);
-          }
+          pdf.setFillColor(idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 250 : 255);
           cx = 20;
           colWidths.forEach(w => { pdf.rect(cx, yPos, w, 8, 'FD'); cx += w; });
           pdf.setFont("helvetica", "normal");
           pdf.text(p.numero.substring(0, 12), 22, yPos + 5.5);
           pdf.text(((p.hectares as any)?.name || "N/A").substring(0, 10), 52, yPos + 5.5);
           pdf.text((p.buyer_name || "N/A").substring(0, 14), 77, yPos + 5.5);
-          if (isOnereux) {
-            pdf.setFont("helvetica", "bold");
-            pdf.setTextColor(180, 90, 0);
-            pdf.text("GRATUIT", 112, yPos + 5.5);
-            pdf.setTextColor(0, 0, 0);
-            pdf.setFont("helvetica", "normal");
-            pdf.text("-", 137, yPos + 5.5);
-            pdf.text("-", 162, yPos + 5.5);
-          } else if (p.sale_type === "a_renseigner") {
+          if (p.sale_type === "a_renseigner") {
             pdf.setFont("helvetica", "italic");
             pdf.setTextColor(150, 100, 20);
             pdf.text("À renseigner", 112, yPos + 5.5);
@@ -1598,7 +1565,7 @@ const Rapports = () => {
         pdf.setTextColor(255, 255, 255);
         let hcx = 20;
         hHeaders.forEach((h, i) => {
-          pdf.rect(hcx, yPos, hColWidths[i], 8, 'F');
+          pdf.setFillColor(30, 60, 110); pdf.rect(hcx, yPos, hColWidths[i], 8, 'F');
           pdf.text(h, hcx + 2, yPos + 5.5);
           hcx += hColWidths[i];
         });
@@ -1608,26 +1575,13 @@ const Rapports = () => {
 
         soldHectares.forEach((h, idx) => {
           if (yPos > 270) { pdf.addPage(); yPos = 20; }
-          const isOnereux = h.sale_type === 'onereux';
-          if (isOnereux) {
-            pdf.setFillColor(255, 243, 224);
-          } else {
-            pdf.setFillColor(idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 250 : 255);
-          }
+          pdf.setFillColor(idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 250 : 255, idx % 2 === 0 ? 250 : 255);
           hcx = 20;
           hColWidths.forEach(w => { pdf.rect(hcx, yPos, w, 8, 'FD'); hcx += w; });
           pdf.setFont("helvetica", "normal");
           pdf.text(h.name.substring(0, 16), 22, yPos + 5.5);
           pdf.text((h.buyer_name || "N/A").substring(0, 14), 62, yPos + 5.5);
-          if (isOnereux) {
-            pdf.setFont("helvetica", "bold");
-            pdf.setTextColor(180, 90, 0);
-            pdf.text("GRATUIT", 97, yPos + 5.5);
-            pdf.setTextColor(0, 0, 0);
-            pdf.setFont("helvetica", "normal");
-            pdf.text("-", 122, yPos + 5.5);
-            pdf.text("-", 157, yPos + 5.5);
-          } else if (h.sale_type === "a_renseigner") {
+          if (h.sale_type === "a_renseigner") {
             pdf.setFont("helvetica", "italic");
             pdf.setTextColor(150, 100, 20);
             pdf.text("À renseigner", 97, yPos + 5.5);
@@ -1663,8 +1617,8 @@ const Rapports = () => {
   };
 
   const estARenseigner = (v: any) => v.sale_type === "a_renseigner" || !v.sale_type;
-  const resteDu = (v: any) => (v.sale_type === "onereux" ? 0 : Math.max(0, Number(v.prix || 0) - Number(v.amount_paid || 0)));
-  const sansMontant = (v: any) => v.sale_type === "onereux" || (estARenseigner(v) && !Number(v.prix));
+  const resteDu = (v: any) => (Math.max(0, Number(v.prix || 0) - Number(v.amount_paid || 0)));
+  const sansMontant = (v: any) => estARenseigner(v) && !Number(v.prix);
   const ouvrirDoublon = (rmb: string) => {
     const trouve = duplicatesOf(rmb);
     if (trouve) handleOpenDuplicateModal({ rmbFormatted: trouve[0], items: trouve[1] });
@@ -1689,10 +1643,9 @@ const Rapports = () => {
     { titre: "Acheteur", tri: (v) => v.buyer_name, rendu: (v) => v.buyer_name || <Rien /> },
     {
       titre: "Paiement",
-      tri: (v) => (v.sale_type === "onereux" ? "Gratuit" : estARenseigner(v) ? "À renseigner" : resteDu(v) > 0 ? "Reste à payer" : "Payé"),
+      tri: (v) => (estARenseigner(v) ? "À renseigner" : resteDu(v) > 0 ? "Reste à payer" : "Payé"),
       rendu: (v) =>
-        v.sale_type === "onereux" ? <Etat couleur="violet">Gratuit</Etat>
-          : estARenseigner(v) ? <Etat couleur="orange">À renseigner</Etat>
+        estARenseigner(v) ? <Etat couleur="orange">À renseigner</Etat>
           : resteDu(v) > 0 ? <Etat couleur="rouge">Reste à payer</Etat>
           : <Etat couleur="vert">Payé</Etat>,
     },
@@ -1880,7 +1833,6 @@ const Rapports = () => {
                 <option value="total">Payé totalement</option>
                 <option value="partiel">Payé partiellement</option>
                 <option value="impaye">Impayé</option>
-                <option value="onereux">À titre gratuit</option>
                 <option value="a_renseigner">À renseigner</option>
               </select>
 
@@ -2134,7 +2086,6 @@ const Rapports = () => {
               cle={(v) => v.id}
               unite={["vente", "ventes"]}
               alerte={(v) => Boolean(v.rmb_number && duplicatesOf(v.rmb_number))}
-              gratuit={(t) => estGratuit(t)}
               vide={activeTab === "parcelles" ? "Aucune parcelle vendue pour ces critères." : "Aucun hectare vendu pour ces critères."}
               filtre={`${selectedMonth}${selectedSaleType}`}
             />
@@ -3224,12 +3175,12 @@ const Rapports = () => {
                     <Label className="text-xs">Type de vente</Label>
                     <Select
                       value={missingForm.saleType}
-                      onValueChange={(val: "normal" | "onereux" | "a_renseigner") =>
+                      onValueChange={(val: "normal" | "a_renseigner") =>
                         setMissingForm((prev) => ({
                           ...prev,
                           saleType: val,
-                          prix: val === "onereux" || val === "a_renseigner" ? 0 : prev.prix,
-                          amountPaid: val === "onereux" || val === "a_renseigner" ? 0 : prev.amountPaid,
+                          prix: val === "a_renseigner" ? 0 : prev.prix,
+                          amountPaid: val === "a_renseigner" ? 0 : prev.amountPaid,
                         }))
                       }
                     >
@@ -3238,7 +3189,6 @@ const Rapports = () => {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="normal">Normale (payante)</SelectItem>
-                        <SelectItem value="onereux">À titre onéreux (gratuit)</SelectItem>
                         <SelectItem value="a_renseigner">À renseigner</SelectItem>
                       </SelectContent>
                     </Select>
@@ -3250,8 +3200,7 @@ const Rapports = () => {
                         <Label className="text-xs">Prix total (USD)</Label>
                         <Input
                           type="number"
-                          disabled={missingForm.saleType === "onereux"}
-                          value={missingForm.saleType === "onereux" ? 0 : missingForm.prix}
+                          value={missingForm.prix}
                           onChange={(e) => {
                             const val = parseFloat(e.target.value) || 0;
                             setMissingForm((prev) => ({
@@ -3267,7 +3216,6 @@ const Rapports = () => {
                       <div>
                         <Label className="text-xs">Paiement</Label>
                         <Select
-                          disabled={missingForm.saleType === "onereux"}
                           value={missingForm.paymentType}
                           onValueChange={(val: "total" | "partiel") =>
                             setMissingForm((prev) => ({
@@ -3320,7 +3268,7 @@ const Rapports = () => {
                 )}
 
                 {/* Si paiement partiel */}
-                {missingForm.paymentType === "partiel" && missingForm.saleType !== "onereux" && missingForm.saleType !== "a_renseigner" && (
+                {missingForm.paymentType === "partiel" && missingForm.saleType !== "a_renseigner" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-border/60">
                     <div>
                       <Label className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">

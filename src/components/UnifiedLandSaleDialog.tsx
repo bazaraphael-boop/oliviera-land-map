@@ -133,7 +133,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
   const [existingBuyerMode, setExistingBuyerMode] = useState<"keep_rmb" | "new_rmb">("keep_rmb");
 
   // Vente et modalités financières
-  const [saleType, setSaleType] = useState<"normal" | "onereux" | "a_renseigner">("normal");
+  const [saleType, setSaleType] = useState<"normal" | "a_renseigner">("normal");
   const [prix, setPrix] = useState<string>("");
   const [paymentType, setPaymentType] = useState<"total" | "partiel">("total");
   const [amountPaid, setAmountPaid] = useState<string>("");
@@ -563,16 +563,15 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
       }
     }
 
-    const isOnereux = saleType === "onereux";
     const isARenseigner = saleType === "a_renseigner";
 
-    const parsedPrix = (isOnereux || isARenseigner) ? 0 : (parseFloat(prix) || 0);
-    const parsedAmountPaid = (isOnereux || isARenseigner)
+    const parsedPrix = isARenseigner ? 0 : (parseFloat(prix) || 0);
+    const parsedAmountPaid = isARenseigner
       ? 0
       : paymentType === "total"
       ? parsedPrix
       : (parseFloat(amountPaid) || 0);
-    const parsedRemaining = (isOnereux || isARenseigner) ? 0 : Math.max(0, parsedPrix - parsedAmountPaid);
+    const parsedRemaining = isARenseigner ? 0 : Math.max(0, parsedPrix - parsedAmountPaid);
 
     // Détermination du mergedGroupId si rattachement à un client existant en mode cumul
     let finalMergeGroupId: string | null = null;
@@ -618,7 +617,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
           sale_type: isARenseigner ? null : saleType,
           purchase_type: purchaseType,
           prix: parsedPrix,
-          payment_type: (isOnereux || isARenseigner) ? "total" : paymentType,
+          payment_type: isARenseigner ? "total" : paymentType,
           amount_paid: parsedAmountPaid,
           remaining_amount: parsedRemaining,
           sale_date: isARenseigner ? null : new Date().toISOString(),
@@ -667,7 +666,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
           sale_type: isARenseigner ? null : saleType,
           purchase_type: "parcelle",
           prix: parsedPrix,
-          payment_type: (isOnereux || isARenseigner) ? "total" : paymentType,
+          payment_type: isARenseigner ? "total" : paymentType,
           amount_paid: parsedAmountPaid,
           remaining_amount: parsedRemaining,
           merged_group_id: finalMergeGroupId,
@@ -1374,7 +1373,6 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="normal">Vente normale (avec prix & paiements)</SelectItem>
-                  <SelectItem value="onereux">À titre gratuit (cession gratuite)</SelectItem>
                   <SelectItem value="a_renseigner">À renseigner (modalités à venir)</SelectItem>
                 </SelectContent>
               </Select>
@@ -1389,11 +1387,6 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                     Les prix, acomptes et dates seront renseignés ultérieurement. Aucun montant n'est exigé à cette étape.
                   </div>
                 </div>
-              </div>
-            ) : saleType === "onereux" ? (
-              <div className="p-3 bg-muted/40 border border-border rounded-xl text-xs text-muted-foreground flex items-center gap-2">
-                <Info className="w-4 h-4 text-primary shrink-0" />
-                <span>Ce terrain est attribué à titre gracieux (montant total fixé à 0 USD).</span>
               </div>
             ) : (
               <div className="space-y-3 p-3 bg-muted/20 border border-border rounded-xl">

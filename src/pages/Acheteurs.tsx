@@ -1,3 +1,4 @@
+import { lireVentes } from "@/lib/typeVente";
 import { useEffect, useState, useMemo, useDeferredValue } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,7 +38,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { BuyerActions, BuyerCard } from "@/components/BuyerCard";
-import { estGratuit, Etat, Gratuit, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { BuyerStatsCards } from "@/components/BuyerStatsCards";
 import { BuyerDetailsDialog } from "@/components/BuyerDetailsDialog";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
@@ -320,7 +321,7 @@ const Acheteurs = () => {
       const acheteursMap = new Map<string, Acheteur>();
 
       // Traiter les parcelles
-      parcelles?.forEach((parcelle) => {
+      lireVentes(parcelles).forEach((parcelle) => {
         const buyerKey = parcelle.buyer_name.toLowerCase().trim();
         
         if (!acheteursMap.has(buyerKey)) {
@@ -375,7 +376,7 @@ const Acheteurs = () => {
           hectares: parcelle.hectares,
           nombreParcelles: parcelleCount,
         });
-        acheteur.totalAchat += (parcelle.sale_type === 'onereux' || parcelle.sale_type === 'a_renseigner') ? 0 : (parcelle.payment_type === 'partiel' ? Number(parcelle.amount_paid || 0) : Number(parcelle.prix || 0));
+        acheteur.totalAchat += (parcelle.sale_type === 'a_renseigner') ? 0 : (parcelle.payment_type === 'partiel' ? Number(parcelle.amount_paid || 0) : Number(parcelle.prix || 0));
         acheteur.nombreParcelles += parcelleCount;
         
         // Si une parcelle n'est pas complétée, l'acheteur n'est pas complété
@@ -392,7 +393,7 @@ const Acheteurs = () => {
       });
       
       // Traiter les hectares
-      hectares?.forEach((hectare) => {
+      lireVentes(hectares).forEach((hectare) => {
         const buyerKey = hectare.buyer_name.toLowerCase().trim();
         
         if (!acheteursMap.has(buyerKey)) {
@@ -447,7 +448,7 @@ const Acheteurs = () => {
           rmb_number: hectare.rmb_number,
           paper_form_completed: hectare.paper_form_completed ?? false,
         });
-        acheteur.totalAchat += (hectare.sale_type === 'onereux' || hectare.sale_type === 'a_renseigner') ? 0 : (hectare.payment_type === 'partiel' ? Number(hectare.amount_paid || 0) : Number(hectare.prix || 0));
+        acheteur.totalAchat += (hectare.sale_type === 'a_renseigner') ? 0 : (hectare.payment_type === 'partiel' ? Number(hectare.amount_paid || 0) : Number(hectare.prix || 0));
         acheteur.nombreHectares = Math.round((acheteur.nombreHectares + hSurfHa) * 1000) / 1000;
         
         // Si un hectare n'est pas complété, l'acheteur n'est pas complété
@@ -796,8 +797,6 @@ const Acheteurs = () => {
       // Concaténer les trois parties du nom
       const fullName = `${newBuyerForm.nom} ${newBuyerForm.post_nom} ${newBuyerForm.prenom}`.trim();
 
-      // Pour les ventes à titre onéreux, pas de prix ni de paiements
-      const isOnereux = newBuyerForm.sale_type === "onereux";
       const isARenseigner = newBuyerForm.sale_type === "a_renseigner";
 
       if (newBuyerForm.item_type === "hectare") {
@@ -808,11 +807,11 @@ const Acheteurs = () => {
           return;
         }
 
-        const prix = (isOnereux || isARenseigner) ? 0 : (newBuyerForm.prix ? parseFloat(newBuyerForm.prix) : (selectedItem.prix || 0));
-        const amountPaid = (isOnereux || isARenseigner) ? 0 : (newBuyerForm.payment_type === "total" 
+        const prix = isARenseigner ? 0 : (newBuyerForm.prix ? parseFloat(newBuyerForm.prix) : (selectedItem.prix || 0));
+        const amountPaid = isARenseigner ? 0 : (newBuyerForm.payment_type === "total" 
           ? prix 
           : Number(newBuyerForm.amount_paid));
-        const remainingAmount = (isOnereux || isARenseigner) ? 0 : (prix - amountPaid);
+        const remainingAmount = isARenseigner ? 0 : (prix - amountPaid);
 
         const updateData = {
           buyer_name: fullName,
@@ -835,7 +834,7 @@ const Acheteurs = () => {
           sale_date: isARenseigner ? null : new Date().toISOString(),
           sale_type: isARenseigner ? null : newBuyerForm.sale_type,
           purchase_type: newBuyerForm.purchase_type,
-          payment_type: (isOnereux || isARenseigner) ? "total" : newBuyerForm.payment_type,
+          payment_type: isARenseigner ? "total" : newBuyerForm.payment_type,
           amount_paid: amountPaid,
           remaining_amount: remainingAmount,
           rmb_number: newBuyerForm.rmb_number || null,
@@ -861,11 +860,11 @@ const Acheteurs = () => {
 
         // Calculer le prix total
         const prixTotal = selectedParcelles.reduce((sum, p) => sum + (p.prix || 0), 0);
-        const prix = (isOnereux || isARenseigner) ? 0 : (newBuyerForm.prix ? parseFloat(newBuyerForm.prix) : prixTotal);
-        const amountPaid = (isOnereux || isARenseigner) ? 0 : (newBuyerForm.payment_type === "total" 
+        const prix = isARenseigner ? 0 : (newBuyerForm.prix ? parseFloat(newBuyerForm.prix) : prixTotal);
+        const amountPaid = isARenseigner ? 0 : (newBuyerForm.payment_type === "total" 
           ? prix 
           : Number(newBuyerForm.amount_paid));
-        const remainingAmount = (isOnereux || isARenseigner) ? 0 : (prix - amountPaid);
+        const remainingAmount = isARenseigner ? 0 : (prix - amountPaid);
 
         // Créer un ID de groupe si fusion demandée ou si rattaché à un acquéreur existant
         const mergeGroupId = newBuyerSelectedExisting?.mergedGroupId
@@ -898,7 +897,7 @@ const Acheteurs = () => {
             sale_date: isARenseigner ? null : new Date().toISOString(),
             sale_type: isARenseigner ? null : newBuyerForm.sale_type,
             purchase_type: newBuyerForm.purchase_type,
-            payment_type: (isOnereux || isARenseigner) ? "total" : newBuyerForm.payment_type,
+            payment_type: isARenseigner ? "total" : newBuyerForm.payment_type,
             amount_paid: amountPaid / selectedParcelles.length,
             remaining_amount: remainingAmount / selectedParcelles.length,
             rmb_number: newBuyerForm.rmb_number || null,
@@ -1468,10 +1467,6 @@ const Acheteurs = () => {
     ...a.parcelles.map((p) => p.rmb_number || p.numero),
     ...a.hectares.map((h) => h.rmb_number || h.name),
   ].filter(Boolean) as string[];
-  const toutGratuit = (a: Acheteur) => {
-    const terrains = [...a.parcelles, ...a.hectares] as { sale_type?: string | null }[];
-    return terrains.length > 0 && terrains.every(estGratuit);
-  };
   const colonnesAcheteurs: Colonne<Acheteur>[] = [
     { titre: "Acheteur", tri: (a) => a.buyer_name, rendu: (a) => <Principal detail={a.buyer_phone || a.buyer_email}>{a.buyer_name}</Principal> },
     {
@@ -1479,7 +1474,6 @@ const Acheteurs = () => {
       tri: (a) => a.parcelles.length + a.hectares.length,
       rendu: (a) => {
         const liste = numeros(a);
-        const gratuits = [...a.parcelles, ...a.hectares].filter((t: any) => estGratuit(t)).length;
         const quantite = [
           a.nombreParcelles > 0 ? `${a.nombreParcelles} parcelle${a.nombreParcelles > 1 ? "s" : ""}` : null,
           a.nombreHectares > 0 ? `${a.nombreHectares.toLocaleString("fr-FR")} ha` : null,
@@ -1487,7 +1481,6 @@ const Acheteurs = () => {
         return (
           <>
             <span className="block">{quantite || <Rien />}</span>
-            {gratuits > 0 && !toutGratuit(a) && <span className="block"><Gratuit>dont {gratuits} gratuit{gratuits > 1 ? "s" : ""}</Gratuit></span>}
             {liste.length > 0 && (
               <span className="mt-0.5 block text-muted-foreground" title={liste.join(", ")}>
                 {liste.slice(0, 2).join(", ")}{liste.length > 2 && ` et ${liste.length - 2} autre${liste.length > 3 ? "s" : ""}`}
@@ -1500,8 +1493,8 @@ const Acheteurs = () => {
     {
       titre: "Payé (USD)", nombre: true,
       tri: (a) => a.totalAchat || null,
-      cacheeSurTelephone: (a) => !a.totalAchat && !toutGratuit(a),
-      rendu: (a) => (toutGratuit(a) ? <Gratuit /> : a.totalAchat ? <span className="font-semibold">{montant(a.totalAchat)}</span> : <Rien />),
+      cacheeSurTelephone: (a) => !a.totalAchat,
+      rendu: (a) => (a.totalAchat ? <span className="font-semibold">{montant(a.totalAchat)}</span> : <Rien />),
     },
     {
       titre: "À compléter",
@@ -1719,7 +1712,6 @@ const Acheteurs = () => {
             cle={(a) => a.id}
             unite={["acheteur", "acheteurs"]}
             onLigne={handleShowDetails}
-            gratuit={toutGratuit}
             vide="Aucun acheteur ne correspond à votre recherche."
             filtre={`${docFilter}${searchTerm}`}
           />

@@ -1,3 +1,4 @@
+import { lireVentes } from "@/lib/typeVente";
 import { useEffect, useState, useMemo, useDeferredValue, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { estGratuit, Etat, Gratuit, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { LayoutGrid, LayoutList } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
@@ -334,7 +335,7 @@ const Parcelles = () => {
 
       if (requestId !== listRequestId.current) return;
       if (error) throw error;
-      setParcelles((data as any) || []);
+      setParcelles(lireVentes(data as any));
     } catch (error) {
       console.error("Erreur:", error);
       toast.error("Erreur lors du chargement des parcelles");
@@ -506,9 +507,8 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
         }
       }
 
-      const isOnereux = formData.sale_type === "onereux";
       const isARenseigner = formData.sale_type === "a_renseigner";
-      const prix = (isOnereux || isARenseigner) ? 0 : parseFloat(formData.prix);
+      const prix = isARenseigner ? 0 : parseFloat(formData.prix);
 
       const { data: newParcelleData, error } = await supabase.from("parcelles").insert([
         {
@@ -679,9 +679,8 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
         }
       }
 
-      const isOnereux = editFormData.sale_type === "onereux";
       const isARenseigner = editFormData.sale_type === "a_renseigner";
-      const prix = (isOnereux || isARenseigner) ? 0 : (parseFloat(editFormData.prix) || selectedParcelle.prix || 0);
+      const prix = isARenseigner ? 0 : (parseFloat(editFormData.prix) || selectedParcelle.prix || 0);
 
       const updateData: any = {
         status: editFormData.status,
@@ -700,14 +699,14 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
           return;
         }
         
-        const amountPaid = (isOnereux || isARenseigner) ? 0 : (editFormData.payment_type === "total" ? prix : (parseFloat(editFormData.amount_paid) || 0));
-        const remainingAmount = (isOnereux || isARenseigner) ? 0 : (editFormData.payment_type === "partiel" ? prix - amountPaid : 0);
+        const amountPaid = isARenseigner ? 0 : (editFormData.payment_type === "total" ? prix : (parseFloat(editFormData.amount_paid) || 0));
+        const remainingAmount = isARenseigner ? 0 : (editFormData.payment_type === "partiel" ? prix - amountPaid : 0);
         
         updateData.buyer_name = editFormData.buyer_name;
         updateData.buyer_phone = editFormData.buyer_phone || null;
         updateData.buyer_email = editFormData.buyer_email || null;
         updateData.sale_date = isARenseigner ? null : (editFormData.sale_date || new Date().toISOString());
-        updateData.payment_type = (isOnereux || isARenseigner) ? "total" : editFormData.payment_type;
+        updateData.payment_type = isARenseigner ? "total" : editFormData.payment_type;
         updateData.amount_paid = amountPaid;
         updateData.remaining_amount = remainingAmount;
 
@@ -950,7 +949,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
       // Type de vente
       const isARenseignerSale = saleData.sale_type === "a_renseigner" || (!saleData.sale_type && (saleData.status === "vendu" || Boolean(saleData.buyer_name)));
       pdf.setFont("helvetica", "bold");
-      pdf.text(`Type de vente: ${saleData.sale_type === "onereux" ? "À titre gratuit" : isARenseignerSale ? "À renseigner" : "Vente normale"}`, 20, yPos);
+      pdf.text(`Type de vente: ${isARenseignerSale ? "À renseigner" : "Vente normale"}`, 20, yPos);
       yPos += 15;
       
       // Informations acheteur
@@ -981,7 +980,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
         pdf.setFont("helvetica", "italic");
         pdf.text("Prix et modalités de paiement : À renseigner ultérieurement", 20, yPos);
         yPos += 10;
-      } else if (saleData.sale_type !== "onéreux" && saleData.sale_type !== "onereux") {
+      } else {
         pdf.setFontSize(14);
         pdf.setFont("helvetica", "bold");
         pdf.text("DÉTAILS FINANCIERS", 20, yPos);
@@ -1062,7 +1061,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
             <ArrowLeftRight className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Changer l'affectation</span>
           </DropdownMenuItem>
-          {parcelle.status === "vendu" && parcelle.remaining_amount > 0 && !estGratuit(parcelle) && (
+          {parcelle.status === "vendu" && parcelle.remaining_amount > 0 && (
             <DropdownMenuItem onClick={() => handleAddPayment(parcelle)} className="gap-2 cursor-pointer text-sm">
               <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
               <span>Ajouter un paiement</span>
@@ -1088,19 +1087,18 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
     ) },
     { titre: "Surface (m²)", nombre: true, tri: (p) => Number(p.surface || 0), rendu: (p) => montant(p.surface) },
     { titre: "Acheteur", tri: (p) => p.buyer_name, cacheeSurTelephone: (p) => !p.buyer_name, rendu: (p) => p.buyer_name || <Rien /> },
-    { titre: "État", tri: (p) => p.status, rendu: (p) => estGratuit(p) ? <Etat couleur="violet">Gratuite</Etat> : <Etat couleur={p.status === "vendu" ? "bleu" : p.status === "reserve" ? "orange" : "vert"}>{getStatusStyle(p.status).label}</Etat> },
+    { titre: "État", tri: (p) => p.status, rendu: (p) => <Etat couleur={p.status === "vendu" ? "bleu" : p.status === "reserve" ? "orange" : "vert"}>{getStatusStyle(p.status).label}</Etat> },
     {
       titre: "Prix (USD)", nombre: true,
-      tri: (p) => (estGratuit(p) || prixARenseigner(p) ? null : Number(p.prix || 0)),
-      rendu: (p) => estGratuit(p) ? <Gratuit />
-        : prixARenseigner(p) ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span>
+      tri: (p) => (prixARenseigner(p) ? null : Number(p.prix || 0)),
+      rendu: (p) => prixARenseigner(p) ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span>
         : Number(p.prix) ? montant(p.prix) : <Rien />,
     },
     {
       titre: "Reste (USD)", nombre: true,
-      tri: (p) => (estGratuit(p) ? null : Number(p.remaining_amount) || null),
-      cacheeSurTelephone: (p) => estGratuit(p) || !Number(p.remaining_amount),
-      rendu: (p) => !estGratuit(p) && Number(p.remaining_amount) > 0
+      tri: (p) => Number(p.remaining_amount) || null,
+      cacheeSurTelephone: (p) => !Number(p.remaining_amount),
+      rendu: (p) => Number(p.remaining_amount) > 0
         ? <strong className="font-semibold text-destructive">{montant(p.remaining_amount)}</strong> : <Rien />,
     },
     { titre: "Actions", action: true, rendu: menuParcelle },
@@ -1258,7 +1256,6 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                 lignes={filteredParcelles}
                 cle={(p) => p.id}
                 unite={["parcelle", "parcelles"]}
-                gratuit={(t) => estGratuit(t)}
                 selection={{ choisie: (p) => selectedIds.has(p.id), basculer: (p) => toggleSelected(p.id), libelle: (p) => `Sélectionner la parcelle ${p.numero}` }}
                 vide={null}
                 filtre={`${selectedHectare}${sortBy}${deferredSearchTerm}`}
@@ -1272,7 +1269,6 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
         >
           {displayedParcelles.map((parcelle) => {
             const quotaCount = Math.ceil(Number(parcelle.surface || 600) / 600);
-            const isGratuit = estGratuit(parcelle);
             const isPriceMissing = parcelle.sale_type === "a_renseigner" || (parcelle.status === "vendu" && !parcelle.sale_type);
             const rmb = parcelle.rmb_number || parcelle.hectares?.rmb_number;
             const status = getStatusStyle(parcelle.status);
@@ -1281,7 +1277,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
               <Card
                 key={parcelle.id}
                 className={`flex flex-col bg-card rounded-xl transition-shadow hover:shadow-md ${
-                  selectedIds.has(parcelle.id) ? "border-primary ring-2 ring-primary/30" : isGratuit ? "border-violet-300 bg-violet-100/70 dark:border-violet-500/40 dark:bg-violet-500/15" : "border-border/80"
+                  selectedIds.has(parcelle.id) ? "border-primary ring-2 ring-primary/30" : "border-border/80"
                 }`}
               >
                 {/* Identité : sélection, numéro, statut, actions */}
@@ -1308,7 +1304,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                     </p>
                   </div>
                   <span className="shrink-0 pt-0.5 text-xs">
-                    {isGratuit ? <Etat couleur="violet">Gratuite</Etat> : <Etat couleur={parcelle.status === "vendu" ? "bleu" : parcelle.status === "reserve" ? "orange" : "vert"}>{status.label}</Etat>}
+                    <Etat couleur={parcelle.status === "vendu" ? "bleu" : parcelle.status === "reserve" ? "orange" : "vert"}>{status.label}</Etat>
                   </span>
                   <div className="-mr-2 -mt-1">{menuParcelle(parcelle)}</div>
                 </div>
@@ -1345,9 +1341,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                 {/* Montant */}
                 <div className="mt-auto pt-4">
                   <div className="mx-4 flex items-baseline justify-between gap-2 border-t border-border/60 py-3 text-sm">
-                    {isGratuit ? (
-                      <Gratuit>À titre gratuit</Gratuit>
-                    ) : isPriceMissing ? (
+                    {isPriceMissing ? (
                       <span className="font-medium text-amber-700 dark:text-amber-400">
                         Prix à renseigner
                         {Number(parcelle.prix) > 0 && (
@@ -1359,7 +1353,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                         ${Number(parcelle.prix || 0).toLocaleString("fr-FR")}
                       </span>
                     )}
-                    {parcelle.payment_type === "partiel" && !isGratuit && Number(parcelle.remaining_amount) > 0 && (
+                    {parcelle.payment_type === "partiel" && Number(parcelle.remaining_amount) > 0 && (
                       <span className="text-xs font-medium text-destructive tabular-nums">
                         Reste ${Number(parcelle.remaining_amount).toLocaleString("fr-FR")}
                       </span>
@@ -1667,13 +1661,12 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="normal">Vente normale</SelectItem>
-                      <SelectItem value="onereux">À titre gratuit</SelectItem>
                       <SelectItem value="a_renseigner">À renseigner</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
-                {formData.sale_type !== "onereux" && formData.sale_type !== "a_renseigner" && (
+                {formData.sale_type !== "a_renseigner" && (
                   <div>
                     <Label className="text-xs font-medium">Prix (USD)</Label>
                     <Input
@@ -1821,7 +1814,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                         </p>
                       </div>
                     </div>
-                  ) : editFormData.sale_type !== "onereux" ? (
+                  ) : (
                     <div>
                       <Label className="text-sm font-medium flex items-center gap-2">
                         <DollarSign className="w-3.5 h-3.5" />
@@ -1838,7 +1831,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                         className="mt-1 bg-background"
                       />
                     </div>
-                  ) : null}
+                  )}
                 </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1855,7 +1848,6 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                       </SelectTrigger>
                       <SelectContent className="bg-popover">
                         <SelectItem value="normal">Vente normale</SelectItem>
-                        <SelectItem value="onereux">À titre gratuit</SelectItem>
                         <SelectItem value="a_renseigner">À renseigner</SelectItem>
                       </SelectContent>
                     </Select>
@@ -1973,7 +1965,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                   </div>
 
                   {/* Section: Détails de paiement */}
-                  {editFormData.sale_type !== "onereux" && editFormData.sale_type !== "a_renseigner" && (
+                  {editFormData.sale_type !== "a_renseigner" && (
                     <div className="bg-primary/5 p-4 rounded-xl border border-primary/20 space-y-4">
                       <div className="flex items-center gap-2 pb-1 border-b border-primary/10">
                         <CreditCard className="w-4.5 h-4.5 text-primary" />

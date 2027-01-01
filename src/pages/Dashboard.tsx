@@ -1,3 +1,4 @@
+import { lireVentes } from "@/lib/typeVente";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,14 +94,14 @@ const Dashboard = () => {
   const loadStats = async () => {
     try {
       // Récupérer toutes les parcelles
-      const { data: parcelles, error: parcellesError } = await supabase
+      const { data: lignesParcelles, error: parcellesError } = await supabase
         .from("parcelles")
         .select("*");
 
       if (parcellesError) throw parcellesError;
 
       // Récupérer tous les hectares
-      const { data: hectares, error: hectaresError } = await supabase
+      const { data: lignesHectares, error: hectaresError } = await supabase
         .from("hectares")
         .select("*");
 
@@ -111,8 +112,11 @@ const Dashboard = () => {
         .from("sites")
         .select("id, name, surface_totale");
 
-      setHectaresList(hectares || []);
-      setAllParcellesList(parcelles || []);
+      const parcelles = lireVentes(lignesParcelles);
+      const hectares = lireVentes(lignesHectares);
+
+      setHectaresList(hectares);
+      setAllParcellesList(parcelles);
 
       const PARCELLES_PER_HA = 15;
 
@@ -165,9 +169,9 @@ const Dashboard = () => {
       
       // Calculer le revenu total en excluant les ventes onéreuses
       const totalRevenue = soldParcelles.reduce((sum, p) => {
-        return sum + (p.sale_type === 'onereux' ? 0 : Number(p.amount_paid || p.prix));
+        return sum + (Number(p.amount_paid || p.prix));
       }, 0) + soldHectares.reduce((sum, h) => {
-        return sum + (h.sale_type === 'onereux' ? 0 : Number(h.amount_paid || h.prix));
+        return sum + (Number(h.amount_paid || h.prix));
       }, 0);
 
       const totalParcelles = parcelles?.reduce((sum, p) => sum + Math.max(1, Math.ceil(Number(p.surface || 600) / 600)), 0) || 0;
@@ -208,7 +212,7 @@ const Dashboard = () => {
           const existing = salesByMonth.get(monthKey) || { ventes: 0, revenus: 0 };
           salesByMonth.set(monthKey, {
             ventes: existing.ventes + 1,
-            revenus: existing.revenus + (p.sale_type === 'onereux' ? 0 : Number(p.amount_paid || p.prix))
+            revenus: existing.revenus + (Number(p.amount_paid || p.prix))
           });
         }
       });
@@ -220,7 +224,7 @@ const Dashboard = () => {
           const existing = salesByMonth.get(monthKey) || { ventes: 0, revenus: 0 };
           salesByMonth.set(monthKey, {
             ventes: existing.ventes + 1,
-            revenus: existing.revenus + (h.sale_type === 'onereux' ? 0 : Number(h.amount_paid || h.prix))
+            revenus: existing.revenus + (Number(h.amount_paid || h.prix))
           });
         }
       });
@@ -247,7 +251,7 @@ const Dashboard = () => {
         const soldInHectare = hectareParcelles.filter(p => p.status === "vendu");
         const totalInHectare = hectareParcelles.reduce((sum, p) => sum + Math.max(1, Math.ceil(Number(p.surface || 600) / 600)), 0);
         const soldCountInHectare = soldInHectare.reduce((sum, p) => sum + Math.max(1, Math.ceil(Number(p.surface || 600) / 600)), 0);
-        const revenueInHectare = soldInHectare.reduce((sum, p) => sum + (p.sale_type === 'onereux' ? 0 : Number(p.amount_paid || p.prix)), 0);
+        const revenueInHectare = soldInHectare.reduce((sum, p) => sum + (Number(p.amount_paid || p.prix)), 0);
         const salesRateInHectare = totalInHectare > 0
           ? (soldCountInHectare / totalInHectare) * 100
           : 0;
@@ -338,14 +342,14 @@ const Dashboard = () => {
         });
       };
 
-      const { data: parcelles } = await supabase.from("parcelles").select("*, hectares(id, name)");
-      const { data: hectares } = await supabase.from("hectares").select("*");
+      const parcelles = lireVentes((await supabase.from("parcelles").select("*, hectares(id, name)")).data);
+      const hectares = lireVentes((await supabase.from("hectares").select("*")).data);
 
       const soldParcelles = filterMonth(parcelles?.filter(p => p.status === "vendu") || []);
       const soldHectares = filterMonth(hectares?.filter(h => h.status === "sold" || h.status === "vendu") || []);
 
-      const totalRevenue = soldParcelles.reduce((s, p) => s + (p.sale_type === 'onereux' ? 0 : Number(p.amount_paid || p.prix)), 0)
-        + soldHectares.reduce((s, h) => s + (h.sale_type === 'onereux' ? 0 : Number(h.amount_paid || h.prix)), 0);
+      const totalRevenue = soldParcelles.reduce((s, p) => s + (Number(p.amount_paid || p.prix)), 0)
+        + soldHectares.reduce((s, h) => s + (Number(h.amount_paid || h.prix)), 0);
 
       const formatPrice = (price: number) => price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
@@ -416,7 +420,7 @@ const Dashboard = () => {
         pdf.setFillColor(30, 60, 110);
         pdf.setTextColor(255, 255, 255);
         let cx = 20;
-        headers.forEach((h, i) => { pdf.rect(cx, yPos, colWidths[i], 8, 'F'); pdf.text(h, cx + 2, yPos + 5.5); cx += colWidths[i]; });
+        headers.forEach((h, i) => { pdf.setFillColor(30, 60, 110); pdf.rect(cx, yPos, colWidths[i], 8, 'F'); pdf.text(h, cx + 2, yPos + 5.5); cx += colWidths[i]; });
         yPos += 8;
         pdf.setTextColor(0, 0, 0);
         pdf.setFont("helvetica", "normal");
@@ -428,7 +432,7 @@ const Dashboard = () => {
           pdf.text(p.numero.substring(0, 15), 22, yPos + 5.5);
           pdf.text(((p.hectares as any)?.name || "N/A").substring(0, 12), 62, yPos + 5.5);
           pdf.text((p.buyer_name || "N/A").substring(0, 20), 97, yPos + 5.5);
-          pdf.text(formatPrice(p.sale_type === 'onereux' ? 0 : Number(p.amount_paid || p.prix)), 127, yPos + 5.5);
+          pdf.text(formatPrice(Number(p.amount_paid || p.prix)), 127, yPos + 5.5);
           yPos += 8;
         });
         yPos += 8;
@@ -447,7 +451,7 @@ const Dashboard = () => {
         pdf.setFillColor(30, 60, 110);
         pdf.setTextColor(255, 255, 255);
         let cx = 20;
-        headers.forEach((h, i) => { pdf.rect(cx, yPos, colWidths[i], 8, 'F'); pdf.text(h, cx + 2, yPos + 5.5); cx += colWidths[i]; });
+        headers.forEach((h, i) => { pdf.setFillColor(30, 60, 110); pdf.rect(cx, yPos, colWidths[i], 8, 'F'); pdf.text(h, cx + 2, yPos + 5.5); cx += colWidths[i]; });
         yPos += 8;
         pdf.setTextColor(0, 0, 0);
         pdf.setFont("helvetica", "normal");
@@ -458,7 +462,7 @@ const Dashboard = () => {
           colWidths.forEach(w => { pdf.rect(cx, yPos, w, 8, 'FD'); cx += w; });
           pdf.text(h.name.substring(0, 22), 22, yPos + 5.5);
           pdf.text((h.buyer_name || "N/A").substring(0, 20), 77, yPos + 5.5);
-          pdf.text(formatPrice(h.sale_type === 'onereux' ? 0 : Number(h.amount_paid || h.prix)), 127, yPos + 5.5);
+          pdf.text(formatPrice(Number(h.amount_paid || h.prix)), 127, yPos + 5.5);
           yPos += 8;
         });
       }
