@@ -61,14 +61,15 @@ const PageHeader = ({ title, description, actions, className }: PageHeaderProps)
             <Button asChild variant="ghost" size="sm" className="h-8 px-2 shrink-0">
               <Link to={prev.path} title={`Étape précédente : ${prev.label}`}>
                 <ArrowLeft className="w-4 h-4" />
-                <span className="hidden md:inline ml-1">{prev.shortLabel ?? prev.label}</span>
+                <span className="ml-1">{prev.shortLabel ?? prev.label}</span>
               </Link>
             </Button>
           ) : (
-            <span className="w-8 shrink-0" />
+            <span className="w-20 shrink-0" />
           )}
 
-          <ol className="flex-1 flex items-center justify-center gap-1 overflow-x-auto">
+          <p className="flex-1 text-center text-sm font-medium text-foreground md:hidden">Étape {stepIndex + 1} sur {processSteps.length}</p>
+          <ol className="hidden flex-1 items-center justify-center gap-1 overflow-x-auto md:flex">
             {processSteps.map((s, i) => {
               const active = i === stepIndex;
               const done = i < stepIndex;
@@ -88,7 +89,7 @@ const PageHeader = ({ title, description, actions, className }: PageHeaderProps)
                   >
                     <span
                       className={cn(
-                        "flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold",
+                        "flex items-center justify-center w-5 h-5 rounded-full text-xs font-bold",
                         active ? "bg-primary-foreground/20" : done ? "bg-primary/15" : "bg-muted"
                       )}
                     >
@@ -107,12 +108,12 @@ const PageHeader = ({ title, description, actions, className }: PageHeaderProps)
           {next ? (
             <Button asChild variant="ghost" size="sm" className="h-8 px-2 shrink-0">
               <Link to={next.path} title={`Étape suivante : ${next.label}`}>
-                <span className="hidden md:inline mr-1">{next.shortLabel ?? next.label}</span>
+                <span className="mr-1">{next.shortLabel ?? next.label}</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </Button>
           ) : (
-            <span className="w-8 shrink-0" />
+            <span className="w-20 shrink-0" />
           )}
         </div>
       )}

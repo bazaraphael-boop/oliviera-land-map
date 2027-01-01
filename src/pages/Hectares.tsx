@@ -15,12 +15,15 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { Jauge } from "@/components/Chiffres";
+import { MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { PaymentDialog } from "@/components/PaymentDialog";
 import { UnifiedLandSaleDialog } from "@/components/UnifiedLandSaleDialog";
-import { getHectareRootRmb, getNextParcelleInHectareRmb } from "@/lib/rmbSuite";
+import { afficherRmb, getHectareRootRmb, getNextParcelleInHectareRmb } from "@/lib/rmbSuite";
 import { MultiDocumentUploader, uploadDocEntries, type DocEntry } from "@/components/MultiDocumentUploader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useBuyerDetection, type ExistingBuyer } from "@/hooks/useBuyerDetection";
@@ -69,6 +72,9 @@ interface Hectare {
   latitude: number | null;
   longitude: number | null;
 }
+
+const resteHectare = (h: { status: string; sale_type?: string | null; remaining_amount?: number | null }) =>
+  h.status === "vendu" && h.sale_type !== "onereux" ? Math.max(0, Number(h.remaining_amount || 0)) : 0;
 
 const Hectares = () => {
   const navigate = useNavigate();
@@ -809,7 +815,7 @@ const Hectares = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <DashboardSidebar />
 
       <div className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">
@@ -1042,7 +1048,7 @@ const Hectares = () => {
                           <Clock className="w-4 h-4 shrink-0 text-amber-500 mt-0.5" />
                           <div>
                             <p className="font-semibold">Informations de vente à renseigner ultérieurement</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                            <p className="text-xs text-muted-foreground mt-0.5">
                               Le montant et les modalités de paiement sont en attente et pourront être précisés plus tard.
                             </p>
                           </div>
@@ -1121,184 +1127,77 @@ const Hectares = () => {
           </Dialog>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {filteredHectares.map((hectare) => (
-            <Card 
-              key={hectare.id} 
-              className="group relative overflow-hidden transition-all duration-300 hover:shadow-[var(--shadow-elegant)] hover:-translate-y-1 border-2"
-              style={{ boxShadow: 'var(--shadow-card)' }}
-            >
-              {/* Gradient overlay for sold items */}
-              {hectare.status === "vendu" && (
-                <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-secondary/10 to-transparent rounded-bl-[100px]" />
-              )}
-              
-              <div className="p-6 relative">
-                {/* Header with icon and actions */}
-                <div className="flex items-start gap-3 mb-5">
-                  <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary/80 flex items-center justify-center shadow-lg flex-shrink-0">
-                    <MapPin className="w-6 h-6 text-primary-foreground" />
-                  </div>
-                  
-                  <div className="flex-1 min-w-0">
-                    <div className="mb-2">
-                      <h3 className="font-bold text-base leading-tight line-clamp-2 mb-1">{hectare.name}</h3>
-                      {hectare.status === "vendu" && hectare.sale_type === "onereux" && (
-                        <Badge variant="secondary" className="text-xs mt-1">Gratuit</Badge>
+        <Tableau
+          nom="Hectares"
+          lignes={filteredHectares}
+          cle={(h) => h.id}
+          unite={["hectare", "hectares"]}
+          filtre={searchTerm}
+          onLigne={handleOpenParcelles}
+          vide={searchTerm ? "Aucun hectare ne correspond à votre recherche." : "Aucun hectare pour le moment."}
+          colonnes={[
+            {
+              titre: "Hectare", tri: (h) => h.name,
+              rendu: (h) => (
+                <Principal detail={[
+                  h.rmb_number && h.rmb_number !== h.name ? afficherRmb(h.rmb_number) : null,
+                  sites.find((s) => s.id === h.site_id)?.name || h.location,
+                ].filter(Boolean).join(", ")}>{h.name}</Principal>
+              ),
+            },
+            { titre: "Surface (ha)", nombre: true, tri: (h) => Number(h.surface || 0), rendu: (h) => montant(h.surface) },
+            {
+              titre: "Parcelles découpées", tri: (h) => (parcelleCountByHectare[h.id] || 0) / hectareCapacity(h),
+              rendu: (h) => {
+                const occupees = parcelleCountByHectare[h.id] || 0;
+                const places = hectareCapacity(h);
+                return (
+                  <span className="inline-block w-24">
+                    <span className="mb-1.5 block tabular-nums">{occupees} sur {places}</span>
+                    <Jauge valeur={occupees} total={places} libelle={`${occupees} parcelles sur ${places}`} />
+                  </span>
+                );
+              },
+            },
+            {
+              titre: "Acheteur", tri: (h) => h.buyer_name, cacheeSurTelephone: (h) => !h.buyer_name,
+              rendu: (h) => h.status === "vendu" && h.buyer_name ? h.buyer_name : <span className="text-muted-foreground">Disponible</span>,
+            },
+            {
+              titre: "Prix (USD)", nombre: true, tri: (h) => Number(h.prix) || null,
+              rendu: (h) => h.sale_type === "onereux" ? <span className="text-muted-foreground">Gratuit</span>
+                : Number(h.prix) > 0 ? montant(h.prix)
+                : h.status === "vendu" ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span> : <Rien />,
+            },
+            {
+              titre: "Reste (USD)", nombre: true, tri: (h) => resteHectare(h) || null, cacheeSurTelephone: (h) => !resteHectare(h),
+              rendu: (h) => resteHectare(h) ? <strong className="font-semibold text-destructive">{montant(resteHectare(h))}</strong> : <Rien />,
+            },
+            {
+              titre: "Actions", action: true,
+              rendu: (h) => (
+                <>
+                  <Button variant="outline" size="sm" className="h-9" onClick={() => handleOpenParcelles(h)}>Parcelles</Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" aria-label={`Actions pour ${h.name}`}>
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-52">
+                      {resteHectare(h) > 0 && (
+                        <DropdownMenuItem onClick={() => handleAddPayment(h)}><CreditCard className="mr-2 h-4 w-4" />Ajouter un paiement</DropdownMenuItem>
                       )}
-                      {hectare.status === "vendu" && (hectare.sale_type === "a_renseigner" || !hectare.sale_type) && (
-                        <Badge variant="outline" className="text-xs mt-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30">À renseigner</Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-sm font-semibold">
-                        {hectare.surface} ha
-                      </Badge>
-                      {(() => {
-                        const count = parcelleCountByHectare[hectare.id] || 0;
-                        const capacity = hectareCapacity(hectare);
-                        const percentage = Math.round((count / capacity) * 100);
-                        const isNearFull = percentage >= 80;
-                        const isFull = percentage >= 100;
-                        return (
-                          <Badge 
-                            variant={isFull ? "destructive" : isNearFull ? "secondary" : "outline"}
-                            className="text-xs font-medium"
-                          >
-                            {count}/{capacity} • {percentage}%
-                          </Badge>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                  
-                  <div className="flex gap-1 flex-shrink-0">
-                    <Button 
-                      variant="ghost" 
-                      size="icon"
-                      className="h-9 w-9 hover:bg-primary/10 hover:text-primary transition-colors"
-                      onClick={() => handleEdit(hectare)}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-9 w-9 hover:bg-destructive/10 hover:text-destructive transition-colors"
-                      onClick={() => handleDelete(hectare.id)}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Price */}
-                {hectare.prix > 0 && hectare.sale_type !== "onereux" && (
-                  <div className="mb-4 p-3 bg-primary/5 rounded-lg border border-primary/10">
-                    <div className="flex items-center gap-2">
-                      <DollarSign className="w-5 h-5 text-primary" />
-                      <span className="text-xl font-bold text-primary">
-                        ${hectare.prix.toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Details */}
-                <div className="space-y-3 mb-4">
-                  {hectare.site_id && (() => {
-                    const site = sites.find(s => s.id === hectare.site_id);
-                    return site ? (
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-xs font-medium">
-                          📍 {site.name}
-                        </Badge>
-                      </div>
-                    ) : null;
-                  })()}
-                  {hectare.location && (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <MapPin className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{hectare.location}</span>
-                    </div>
-                  )}
-                  {hectare.rmb_number && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <div className="px-2 py-1 bg-muted rounded text-xs font-mono">
-                        RMB: {hectare.rmb_number}
-                      </div>
-                    </div>
-                  )}
-                  
-                  {/* Buyer info */}
-                  {hectare.status === "vendu" && hectare.buyer_name && (
-                    <div className="pt-3 mt-3 border-t-2 border-border space-y-2">
-                      <div className="flex items-center gap-2">
-                        <User className="w-4 h-4 text-secondary" />
-                        <p className="text-sm font-semibold text-foreground">{hectare.buyer_name}</p>
-                      </div>
-                      {hectare.buyer_phone && (
-                        <p className="text-xs text-muted-foreground ml-6">{hectare.buyer_phone}</p>
-                      )}
-                      {hectare.payment_type === "partiel" && hectare.sale_type !== "onereux" && (
-                        <div className="mt-3 p-3 bg-muted/50 rounded-lg border border-border">
-                          <div className="flex justify-between items-center mb-1">
-                            <span className="text-xs text-muted-foreground">Montant payé</span>
-                            <span className="text-sm font-semibold text-foreground">
-                              ${hectare.amount_paid.toLocaleString()}
-                            </span>
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-xs text-muted-foreground">Reste à payer</span>
-                            <span className="text-sm font-bold text-destructive">
-                              ${hectare.remaining_amount.toLocaleString()}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Action buttons */}
-                <div className="flex items-center gap-2 pt-4 border-t-2 border-border">
-                  {hectare.status === "vendu" && hectare.remaining_amount > 0 && hectare.sale_type !== "onereux" && (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => handleAddPayment(hectare)}
-                      className="flex-1 gap-2 font-semibold"
-                    >
-                      <CreditCard className="w-4 h-4" />
-                      Paiement
-                    </Button>
-                  )}
-                  <Button
-                    variant={hectare.status === "vendu" && hectare.remaining_amount > 0 ? "outline" : "default"}
-                    size="sm"
-                    onClick={() => handleOpenParcelles(hectare)}
-                    className="flex-1 gap-2 font-semibold"
-                  >
-                    <Package className="w-4 h-4" />
-                    Parcelles
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-
-        {filteredHectares.length === 0 && (
-          <div className="text-center py-12">
-            <MapPin className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-foreground mb-2">
-              Aucun hectare trouvé
-            </h3>
-            <p className="text-muted-foreground">
-              Commencez par créer votre premier hectare
-            </p>
-          </div>
-        )}
+                      <DropdownMenuItem onClick={() => handleEdit(h)}><Edit className="mr-2 h-4 w-4" />Modifier</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => handleDelete(h.id)} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />Supprimer</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              ),
+            },
+          ]}
+        />
       </div>
       
       {selectedHectare && (
@@ -1355,11 +1254,11 @@ const Hectares = () => {
                           <DialogTitle className="text-base sm:text-xl font-bold truncate">
                             Parcelles · {selectedHectare?.name}
                           </DialogTitle>
-                          <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-[11px] font-semibold">
+                          <Badge variant="outline" className="bg-primary/5 text-primary border-primary/20 text-xs font-semibold">
                             {soldCount}/{capacity} vendue{soldCount > 1 ? "s" : ""} ({percentSold}%)
                           </Badge>
-                          <Badge variant="outline" className="text-[11px] font-mono bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30">
-                            🔒 Racine : RMB {getHectareRootRmb(selectedHectare)}
+                          <Badge variant="outline" className="text-xs font-mono bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30">
+                            RMB {getHectareRootRmb(selectedHectare)}
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5 truncate">
@@ -1426,7 +1325,7 @@ const Hectares = () => {
                           <div className="text-base sm:text-xl font-bold text-emerald-700 dark:text-emerald-400 leading-tight">
                             {availableCount}
                           </div>
-                          <div className="text-[11px] sm:text-xs text-muted-foreground truncate">Disponibles</div>
+                          <div className="text-xs sm:text-xs text-muted-foreground truncate">Disponibles</div>
                         </div>
                       </div>
                     </Card>
@@ -1440,7 +1339,7 @@ const Hectares = () => {
                           <div className="text-base sm:text-xl font-bold text-rose-700 dark:text-rose-400 leading-tight">
                             {soldCount}
                           </div>
-                          <div className="text-[11px] sm:text-xs text-muted-foreground truncate">Vendues</div>
+                          <div className="text-xs sm:text-xs text-muted-foreground truncate">Vendues</div>
                         </div>
                       </div>
                     </Card>
@@ -1454,7 +1353,7 @@ const Hectares = () => {
                           <div className="text-base sm:text-xl font-bold text-primary leading-tight">
                             {percentSold}%
                           </div>
-                          <div className="text-[11px] sm:text-xs text-muted-foreground truncate">Taux de vente</div>
+                          <div className="text-xs sm:text-xs text-muted-foreground truncate">Taux de vente</div>
                         </div>
                       </div>
                     </Card>
@@ -1564,7 +1463,7 @@ const Hectares = () => {
                               </span>
                               <Badge
                                 variant="outline"
-                                className={`text-[10px] px-1.5 py-0 font-semibold uppercase tracking-wider ${
+                                className={`text-xs px-1.5 py-0 font-semibold ${
                                   isVendu 
                                     ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/30' 
                                     : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
@@ -1587,11 +1486,11 @@ const Hectares = () => {
                               )}
 
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-[11px] text-muted-foreground font-medium">
+                                <span className="text-xs text-muted-foreground font-medium">
                                   {parcelle.surface || (mergedCount * 600)} m²
                                 </span>
                                 {mergedCount > 1 && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 bg-foreground/10 rounded text-foreground">
+                                  <span className="text-xs font-bold px-1.5 py-0.5 bg-foreground/10 rounded text-foreground">
                                     {mergedCount} parcelles
                                   </span>
                                 )}
@@ -1600,7 +1499,7 @@ const Hectares = () => {
 
                             {/* Ligne inférieure : RMB / Doublon */}
                             {parcelle?.rmb_number && (
-                              <div className="pt-1.5 border-t border-border/50 flex items-center justify-between text-[11px]">
+                              <div className="pt-1.5 border-t border-border/50 flex items-center justify-between text-xs">
                                 <span className="text-muted-foreground font-mono">RMB :</span>
                                 {hasDuplicateRMB ? (
                                   <span className="font-bold text-red-600 bg-red-500/10 px-1.5 py-0.5 rounded border border-red-500/20 flex items-center gap-1">
@@ -1717,7 +1616,7 @@ const Hectares = () => {
                           <div>
                             <div className="font-semibold text-red-700 text-sm">Numéro RMB en double</div>
                             <div className="text-xs text-red-600">
-                              Le RMB {selectedParcelle.rmb_number} est utilisé plusieurs fois
+                              Le numéro {afficherRmb(selectedParcelle.rmb_number)} est utilisé plusieurs fois
                             </div>
                           </div>
                         </div>
@@ -1836,7 +1735,7 @@ const Hectares = () => {
                   <FileText className="w-4 h-4 text-primary" />
                   <span>Documents associés</span>
                   {selectedParcelleDocs.length > 0 && (
-                    <Badge variant="secondary" className="text-[10px] h-5 px-1.5 font-bold">
+                    <Badge variant="secondary" className="text-xs h-5 px-1.5 font-bold">
                       {selectedParcelleDocs.length}
                     </Badge>
                   )}
@@ -1863,7 +1762,7 @@ const Hectares = () => {
                       className="flex items-center justify-between p-2 rounded-lg bg-background border border-border/60 hover:border-border text-xs transition-colors"
                     >
                       <div className="flex items-center gap-2 min-w-0 pr-2">
-                        <Badge variant="outline" className="text-[10px] shrink-0 font-medium">
+                        <Badge variant="outline" className="text-xs shrink-0 font-medium">
                           {doc.type}
                         </Badge>
                         <span className="font-medium truncate text-foreground text-xs">{doc.title}</span>
@@ -1962,7 +1861,7 @@ const Hectares = () => {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Badge variant="destructive" className="font-mono">
-                            RMB {rmb}
+                            {afficherRmb(rmb)}
                           </Badge>
                           <span className="text-sm text-red-700 font-semibold">
                             {parcelles.length} parcelles avec ce numéro
@@ -2179,7 +2078,7 @@ const Hectares = () => {
                           key={b.id}
                           type="button"
                           onClick={() => handleSelectBuyerForAdd(b)}
-                          className="px-2 py-0.5 rounded-md bg-background border border-blue-300 dark:border-blue-700 hover:border-blue-500 text-[11px] font-medium text-foreground transition-colors"
+                          className="px-2 py-0.5 rounded-md bg-background border border-blue-300 dark:border-blue-700 hover:border-blue-500 text-xs font-medium text-foreground transition-colors"
                         >
                           {b.buyer_name} ({b.parcellesCount} p.)
                         </button>
@@ -2204,7 +2103,7 @@ const Hectares = () => {
                       placeholder="Ex: KABANGE MUKENDI Jean"
                       className="mt-1 h-9 text-xs font-semibold"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Si renseigné, la sous-parcelle basculera automatiquement au statut "Vendue".
                     </p>
                   </div>
@@ -2320,7 +2219,7 @@ const Hectares = () => {
                       <div className="space-y-3 pt-3 mt-2 border-t border-border/60">
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <Label className="text-[11px] font-medium">Prénom</Label>
+                            <Label className="text-xs font-medium">Prénom</Label>
                             <Input
                               value={addParcelleForm.buyer_first_name}
                               onChange={(e) => setAddParcelleForm({ ...addParcelleForm, buyer_first_name: e.target.value })}
@@ -2329,7 +2228,7 @@ const Hectares = () => {
                             />
                           </div>
                           <div>
-                            <Label className="text-[11px] font-medium">Post-nom / Nom de famille</Label>
+                            <Label className="text-xs font-medium">Post-nom / Nom de famille</Label>
                             <Input
                               value={addParcelleForm.buyer_last_name}
                               onChange={(e) => setAddParcelleForm({ ...addParcelleForm, buyer_last_name: e.target.value })}
@@ -2341,7 +2240,7 @@ const Hectares = () => {
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <Label className="text-[11px] font-medium">Profession</Label>
+                            <Label className="text-xs font-medium">Profession</Label>
                             <Input
                               value={addParcelleForm.buyer_profession}
                               onChange={(e) => setAddParcelleForm({ ...addParcelleForm, buyer_profession: e.target.value })}
@@ -2350,7 +2249,7 @@ const Hectares = () => {
                             />
                           </div>
                           <div>
-                            <Label className="text-[11px] font-medium">Adresse physique</Label>
+                            <Label className="text-xs font-medium">Adresse physique</Label>
                             <Input
                               value={addParcelleForm.buyer_address}
                               onChange={(e) => setAddParcelleForm({ ...addParcelleForm, buyer_address: e.target.value })}
@@ -2362,7 +2261,7 @@ const Hectares = () => {
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <Label className="text-[11px] font-medium">État civil</Label>
+                            <Label className="text-xs font-medium">État civil</Label>
                             <Select
                               value={addParcelleForm.buyer_marital_status}
                               onValueChange={(val) => setAddParcelleForm({ ...addParcelleForm, buyer_marital_status: val })}
@@ -2379,7 +2278,7 @@ const Hectares = () => {
                             </Select>
                           </div>
                           <div>
-                            <Label className="text-[11px] font-medium">Nombre d'enfants</Label>
+                            <Label className="text-xs font-medium">Nombre d'enfants</Label>
                             <Input
                               type="number"
                               min="0"
@@ -2393,7 +2292,7 @@ const Hectares = () => {
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <Label className="text-[11px] font-medium">Lieu de naissance</Label>
+                            <Label className="text-xs font-medium">Lieu de naissance</Label>
                             <Input
                               value={addParcelleForm.buyer_birth_place}
                               onChange={(e) => setAddParcelleForm({ ...addParcelleForm, buyer_birth_place: e.target.value })}
@@ -2402,7 +2301,7 @@ const Hectares = () => {
                             />
                           </div>
                           <div>
-                            <Label className="text-[11px] font-medium">Date de naissance</Label>
+                            <Label className="text-xs font-medium">Date de naissance</Label>
                             <Input
                               type="date"
                               value={addParcelleForm.buyer_birth_date}
@@ -2565,7 +2464,7 @@ const Hectares = () => {
                           key={b.id}
                           type="button"
                           onClick={() => handleSelectBuyerForEdit(b)}
-                          className="px-2 py-0.5 rounded-md bg-background border border-blue-300 dark:border-blue-700 hover:border-blue-500 text-[11px] font-medium text-foreground transition-colors"
+                          className="px-2 py-0.5 rounded-md bg-background border border-blue-300 dark:border-blue-700 hover:border-blue-500 text-xs font-medium text-foreground transition-colors"
                         >
                           {b.buyer_name} ({b.parcellesCount} p.)
                         </button>
@@ -2590,7 +2489,7 @@ const Hectares = () => {
                       placeholder="Ex: KABANGE MUKENDI Jean"
                       className="mt-1 h-9 text-xs font-semibold"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Si renseigné, la sous-parcelle basculera automatiquement au statut "Vendue".
                     </p>
                   </div>
@@ -2706,7 +2605,7 @@ const Hectares = () => {
                       <div className="space-y-3 pt-3 mt-2 border-t border-border/60">
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <Label className="text-[11px] font-medium">Prénom</Label>
+                            <Label className="text-xs font-medium">Prénom</Label>
                             <Input
                               value={editParcelleInHectareForm.buyer_first_name}
                               onChange={(e) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, buyer_first_name: e.target.value })}
@@ -2715,7 +2614,7 @@ const Hectares = () => {
                             />
                           </div>
                           <div>
-                            <Label className="text-[11px] font-medium">Post-nom / Nom de famille</Label>
+                            <Label className="text-xs font-medium">Post-nom / Nom de famille</Label>
                             <Input
                               value={editParcelleInHectareForm.buyer_last_name}
                               onChange={(e) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, buyer_last_name: e.target.value })}
@@ -2727,7 +2626,7 @@ const Hectares = () => {
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <Label className="text-[11px] font-medium">Profession</Label>
+                            <Label className="text-xs font-medium">Profession</Label>
                             <Input
                               value={editParcelleInHectareForm.buyer_profession}
                               onChange={(e) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, buyer_profession: e.target.value })}
@@ -2736,7 +2635,7 @@ const Hectares = () => {
                             />
                           </div>
                           <div>
-                            <Label className="text-[11px] font-medium">Adresse physique</Label>
+                            <Label className="text-xs font-medium">Adresse physique</Label>
                             <Input
                               value={editParcelleInHectareForm.buyer_address}
                               onChange={(e) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, buyer_address: e.target.value })}
@@ -2748,7 +2647,7 @@ const Hectares = () => {
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <Label className="text-[11px] font-medium">État civil</Label>
+                            <Label className="text-xs font-medium">État civil</Label>
                             <Select
                               value={editParcelleInHectareForm.buyer_marital_status}
                               onValueChange={(val) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, buyer_marital_status: val })}
@@ -2765,7 +2664,7 @@ const Hectares = () => {
                             </Select>
                           </div>
                           <div>
-                            <Label className="text-[11px] font-medium">Nombre d'enfants</Label>
+                            <Label className="text-xs font-medium">Nombre d'enfants</Label>
                             <Input
                               type="number"
                               min="0"
@@ -2779,7 +2678,7 @@ const Hectares = () => {
 
                         <div className="grid grid-cols-2 gap-2.5">
                           <div>
-                            <Label className="text-[11px] font-medium">Lieu de naissance</Label>
+                            <Label className="text-xs font-medium">Lieu de naissance</Label>
                             <Input
                               value={editParcelleInHectareForm.buyer_birth_place}
                               onChange={(e) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, buyer_birth_place: e.target.value })}
@@ -2788,7 +2687,7 @@ const Hectares = () => {
                             />
                           </div>
                           <div>
-                            <Label className="text-[11px] font-medium">Date de naissance</Label>
+                            <Label className="text-xs font-medium">Date de naissance</Label>
                             <Input
                               type="date"
                               value={editParcelleInHectareForm.buyer_birth_date}

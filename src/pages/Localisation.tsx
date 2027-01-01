@@ -120,7 +120,7 @@ const Localisation = () => {
               <h3 style="font-weight: bold; margin-bottom: 4px;">${hectare.name}</h3>
               <p style="margin: 4px 0; font-size: 14px;">Surface: ${hectare.surface} ha</p>
               <p style="margin: 4px 0; font-size: 14px;">Statut: ${hectare.status === "available" ? "Disponible" : "Vendu"}</p>
-              ${hectare.location ? `<p style="margin: 4px 0; font-size: 14px;">📍 ${hectare.location}</p>` : ""}
+              ${hectare.location ? `<p style="margin: 4px 0; font-size: 14px;">${hectare.location}</p>` : ""}
               ${hectare.latitude && hectare.longitude ? `<p style="margin: 4px 0; font-size: 12px; color: #666;">GPS: ${hectare.latitude.toFixed(6)}, ${hectare.longitude.toFixed(6)}</p>` : ""}
             </div>
           `);
@@ -179,10 +179,10 @@ const Localisation = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <DashboardSidebar />
 
-      <div className="flex-1 flex flex-col p-4 sm:p-6 lg:p-8 min-w-0">
+      <div className="min-w-0 flex-1 flex flex-col p-4 sm:p-6 lg:p-8 min-w-0">
         <PageHeader
           title="Localisation & levé GPS"
           description="Visualisez les hectares sur la carte de Muanda ou mesurez une parcelle sur le terrain."
@@ -197,7 +197,7 @@ const Localisation = () => {
         {/* Tabs */}
         <div className="flex-1">
           <Tabs defaultValue="carte" className="h-full flex flex-col">
-            <TabsList className="mb-4 self-start">
+            <TabsList className="mb-4 h-auto max-w-full justify-start self-start overflow-x-auto">
               <TabsTrigger value="carte">
                 <MapPin className="w-4 h-4 mr-2" />
                 Carte des hectares

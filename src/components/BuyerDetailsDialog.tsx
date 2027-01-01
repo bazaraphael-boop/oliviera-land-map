@@ -1,3 +1,5 @@
+import { Chiffres } from "@/components/Chiffres";
+import { afficherRmb } from "@/lib/rmbSuite";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -129,7 +131,7 @@ function CollapsibleSection({ title, icon: Icon, defaultOpen = true, children, b
             <h4 className="font-semibold text-foreground flex items-center gap-2 text-sm sm:text-base">
               <Icon className="w-4 h-4 text-primary" />
               {title}
-              {badge && <Badge variant="secondary" className="ml-2 text-xs">{badge}</Badge>}
+              {badge && <span className="font-normal tabular-nums text-muted-foreground">{badge}</span>}
             </h4>
             <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
           </CollapsibleTrigger>
@@ -182,20 +184,15 @@ export function BuyerDetailsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-[95vw] max-w-4xl h-[90vh] flex flex-col bg-card p-0 sm:w-full">
         {/* Header fixe */}
-        <div className="shrink-0 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-b border-border">
-          <DialogHeader className="p-3 sm:p-4">
+        <div className="shrink-0 border-b border-border">
+          <DialogHeader className="p-4 pr-12 text-left">
             <div className="flex items-center justify-between gap-3 sm:gap-4 flex-wrap">
               <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-gradient-to-br from-primary/30 to-primary/10 flex items-center justify-center shadow-sm shrink-0">
-                  <User className="w-6 h-6 sm:w-7 sm:h-7 text-primary" />
-                </div>
                 <div className="min-w-0 flex-1">
                   <DialogTitle className="text-lg sm:text-xl font-bold text-foreground truncate">
                     {acheteur.buyer_name}
                   </DialogTitle>
-                  <p className="text-xs sm:text-sm text-muted-foreground">
-                    Fiche complète de l'acheteur
-                  </p>
+                  <p className="text-sm text-muted-foreground">{acheteur.buyer_phone || "Téléphone non renseigné"}</p>
                 </div>
               </div>
 
@@ -233,34 +230,16 @@ export function BuyerDetailsDialog({
         <ScrollArea className="flex-1 px-3 sm:px-4">
           <div className="py-4 space-y-3 sm:space-y-4">
             {/* Stats Summary - toujours visible */}
-            <div className="grid grid-cols-2 gap-2 sm:gap-3">
-              <Card className="p-2.5 sm:p-3 bg-gradient-to-br from-primary/10 to-transparent border-primary/20">
-                <div className="flex items-center gap-2 sm:gap-3">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-primary/20 flex items-center justify-center shrink-0">
-                    <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-primary" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-lg sm:text-2xl font-bold text-foreground">
-                      {acheteur.nombreParcelles + acheteur.nombreHectares}
-                    </p>
-                    <p className="text-[10px] sm:text-xs text-muted-foreground">Acquisitions</p>
-                  </div>
-                </div>
-              </Card>
-              <Card className="p-2.5 sm:p-3 bg-gradient-to-br from-emerald-500/10 to-transparent border-emerald-500/20">
-                <div className="flex items-center gap-2 sm:gap-3">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center shrink-0">
-                    <DollarSign className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-base sm:text-xl font-bold text-foreground truncate">
-                      {acheteur.totalAchat.toLocaleString()}
-                    </p>
-                    <p className="text-[10px] sm:text-xs text-muted-foreground">USD Total</p>
-                  </div>
-                </div>
-              </Card>
-            </div>
+            <Chiffres className="lg:grid-cols-2" chiffres={[
+              {
+                titre: "Terrains",
+                valeur: [
+                  acheteur.nombreParcelles > 0 ? `${acheteur.nombreParcelles} parcelle${acheteur.nombreParcelles > 1 ? "s" : ""}` : null,
+                  acheteur.nombreHectares > 0 ? `${acheteur.nombreHectares.toLocaleString("fr-FR")} ha` : null,
+                ].filter(Boolean).join(" et ") || "Aucun",
+              },
+              { titre: "Payé", valeur: `${acheteur.totalAchat.toLocaleString("fr-FR")} USD` },
+            ]} />
 
             {/* Section Identification - collapsible */}
             <CollapsibleSection 
@@ -272,14 +251,14 @@ export function BuyerDetailsDialog({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Identité */}
                 <div className="space-y-2 p-2.5 bg-muted/30 rounded-lg">
-                  <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wide">Identité</p>
+                  <p className="text-xs sm:text-xs font-semibold text-muted-foreground">Identité</p>
                   <InfoItem label="Nom complet" value={acheteur.buyer_name} />
                   <InfoItem icon={Briefcase} label="Profession" value={acheteur.buyer_profession} />
                 </div>
 
                 {/* Naissance */}
                 <div className="space-y-2 p-2.5 bg-muted/30 rounded-lg">
-                  <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wide">Naissance</p>
+                  <p className="text-xs sm:text-xs font-semibold text-muted-foreground">Naissance</p>
                   <InfoItem icon={MapPin} label="Lieu" value={acheteur.buyer_birth_place} />
                   <InfoItem 
                     icon={Calendar}
@@ -293,14 +272,14 @@ export function BuyerDetailsDialog({
 
                 {/* État civil */}
                 <div className="space-y-2 p-2.5 bg-muted/30 rounded-lg">
-                  <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wide">État civil</p>
+                  <p className="text-xs sm:text-xs font-semibold text-muted-foreground">État civil</p>
                   <InfoItem icon={Heart} label="Situation" value={acheteur.buyer_marital_status} />
                   <InfoItem icon={Baby} label="Enfants" value={acheteur.buyer_children_count} />
                 </div>
 
                 {/* Contact */}
                 <div className="space-y-2 p-2.5 bg-muted/30 rounded-lg">
-                  <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contact</p>
+                  <p className="text-xs sm:text-xs font-semibold text-muted-foreground">Contact</p>
                   <InfoItem icon={Home} label="Adresse" value={acheteur.buyer_address} />
                   <InfoItem icon={Phone} label="Téléphone" value={acheteur.buyer_phone} />
                   <InfoItem icon={Mail} label="Email" value={acheteur.buyer_email} />
@@ -308,7 +287,7 @@ export function BuyerDetailsDialog({
 
                 {/* Origine */}
                 <div className="space-y-2 p-2.5 bg-muted/30 rounded-lg sm:col-span-2">
-                  <p className="text-[10px] sm:text-xs font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-1">
+                  <p className="text-xs sm:text-xs font-semibold text-muted-foreground flex items-center gap-1">
                     <Globe className="w-3 h-3" />
                     Origine
                   </p>
@@ -331,170 +310,54 @@ export function BuyerDetailsDialog({
               badge={`${acheteur.nombreParcelles + acheteur.nombreHectares}`}
               onEdit={onEditQuota ? () => onEditQuota(acheteur) : undefined}
             >
-              <div className="space-y-2">
-                {/* Hectares */}
-                {acheteur.hectares.map((hectare) => (
-                  <div 
-                    key={hectare.id} 
-                    className="p-2.5 sm:p-3 rounded-lg bg-gradient-to-r from-blue-500/10 to-transparent border border-blue-500/20"
-                  >
-                    <div className="flex items-start gap-2 sm:gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-blue-500/20 flex items-center justify-center shrink-0">
-                        <MapPin className="w-4 h-4 text-blue-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2 flex-wrap">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <h5 className="font-semibold text-foreground text-sm">
-                                Hectare {hectare.name}
-                              </h5>
-                              {hectare.rmb_number && (
-                                <Badge variant="outline" className="text-[10px]">
-                                  RMB {hectare.rmb_number}
-                                </Badge>
-                              )}
-                            </div>
-                            {hectare.sale_type === "onereux" && (
-                              <Badge variant="secondary" className="text-[10px] mt-1">
-                                À titre gratuit
-                              </Badge>
-                            )}
-                            {(hectare.sale_type === "a_renseigner" || !hectare.sale_type) && (
-                              <Badge variant="outline" className="text-[10px] mt-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30">
-                                À renseigner
-                              </Badge>
-                            )}
-                          </div>
+              {acheteur.parcelles.length + acheteur.hectares.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">Aucun achat enregistré</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {[
+                    ...acheteur.hectares.map((h) => ({ ...h, nom: h.name, taille: `${Number(h.surface).toLocaleString("fr-FR")} ha`, lieu: "" })),
+                    ...acheteur.parcelles.map((p) => ({ ...p, nom: p.numero, taille: `${Number(p.surface || 600).toLocaleString("fr-FR")} m²`, lieu: p.hectares?.name || "Parcelle seule" })),
+                  ].map((t) => {
+                    const rmb = afficherRmb(t.rmb_number);
+                    const gratuit = t.sale_type === "onereux";
+                    const aRenseigner = t.sale_type === "a_renseigner" || !t.sale_type;
+                    const reste = gratuit ? 0 : Number(t.remaining_amount || 0);
+                    return (
+                      <li key={t.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 py-3 text-sm first:pt-0 last:pb-0">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-foreground">{t.nom}</p>
+                          <p className="text-muted-foreground">
+                            {[rmb && rmb !== t.nom ? rmb : null, t.taille, t.lieu, t.sale_date ? `vendu le ${new Date(t.sale_date).toLocaleDateString("fr-FR")}` : null].filter(Boolean).join(", ")}
+                          </p>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          {hectare.surface} ha • {hectare.prix.toLocaleString()} USD
-                        </p>
-                        {hectare.payment_type === "partiel" && (
-                          <p className="text-[10px] text-orange-600">
-                            Reste: {hectare.remaining_amount.toLocaleString()} USD
+                        <div className="text-right">
+                          <p className="font-medium tabular-nums">
+                            {gratuit ? "Gratuit" : aRenseigner && !Number(t.prix) ? <span className="text-amber-700 dark:text-amber-400">Prix à renseigner</span> : `${Number(t.prix || 0).toLocaleString("fr-FR")} USD`}
                           </p>
-                        )}
-                        {hectare.sale_date && (
-                          <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {new Date(hectare.sale_date).toLocaleDateString('fr-FR', { 
-                              year: 'numeric', month: 'short', day: 'numeric' 
-                            })}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-                {/* Parcelles */}
-                {acheteur.parcelles.map((parcelle) => {
-                  const pCount = (parcelle as { nombreParcelles?: number }).nombreParcelles || Math.max(1, Math.ceil(Number(parcelle.surface || 600) / 600));
-                  return (
-                    <div 
-                      key={parcelle.id} 
-                      className="p-2.5 sm:p-3 rounded-lg bg-gradient-to-r from-emerald-500/10 to-transparent border border-emerald-500/20"
-                    >
-                      <div className="flex items-start gap-2 sm:gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-emerald-500/20 flex items-center justify-center shrink-0">
-                          <MapPin className="w-4 h-4 text-emerald-600" />
+                          {reste > 0 && <p className="font-medium tabular-nums text-destructive">Reste {reste.toLocaleString("fr-FR")} USD</p>}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <h5 className="font-semibold text-foreground text-sm">
-                                  Parcelle {parcelle.numero}
-                                </h5>
-                                {parcelle.rmb_number && (
-                                  <Badge variant="outline" className="text-[10px]">
-                                    RMB {parcelle.rmb_number}
-                                  </Badge>
-                                )}
-                                {pCount > 1 && (
-                                  <Badge className="text-[10px] bg-emerald-600 hover:bg-emerald-600 text-white font-semibold">
-                                    {pCount} parcelles ({parcelle.surface} m²)
-                                  </Badge>
-                                )}
-                              </div>
-                              {parcelle.sale_type === "onereux" && (
-                                <Badge variant="secondary" className="text-[10px] mt-1">
-                                  À titre gratuit
-                                </Badge>
-                              )}
-                              {(parcelle.sale_type === "a_renseigner" || !parcelle.sale_type) && (
-                                <Badge variant="outline" className="text-[10px] mt-1 bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30">
-                                  À renseigner
-                                </Badge>
-                              )}
-                              {parcelle.hectares?.name ? (
-                                <p className="text-[10px] text-muted-foreground">
-                                  Hectare {parcelle.hectares.name}
-                                </p>
-                              ) : (
-                                <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">
-                                  🏷️ Parcelle seule (hors hectare)
-                                </p>
-                              )}
-                            </div>
-
-                          </div>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            {parcelle.surface} m² {pCount > 1 ? `(${pCount} parcelles de 600 m²)` : ''} • {parcelle.prix.toLocaleString()} USD
-                          </p>
-                        {parcelle.payment_type === "partiel" && (
-                          <p className="text-[10px] text-orange-600">
-                            Reste: {parcelle.remaining_amount.toLocaleString()} USD
-                          </p>
-                        )}
-                        {parcelle.sale_date && (
-                          <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {new Date(parcelle.sale_date).toLocaleDateString('fr-FR', { 
-                              year: 'numeric', month: 'short', day: 'numeric' 
-                            })}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-
-                {acheteur.parcelles.length === 0 && acheteur.hectares.length === 0 && (
-                  <p className="text-center text-muted-foreground py-6 text-sm">
-                    Aucun achat enregistré
-                  </p>
-                )}
-              </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </CollapsibleSection>
 
             <PaymentHistory parcelleIds={acheteur.parcelles.map(p => p.id)} hectareIds={acheteur.hectares.map(h => h.id)} />
 
             {/* Section Documents - collapsible */}
             <CollapsibleSection 
-              title={`Documents & Pièces Justificatives (${hasDocs ? liveDocsCount : '0 - Manquant'})`} 
+              title="Documents" 
               icon={FolderOpen} 
               defaultOpen={true}
-              badge={hasDocs ? `${liveDocsCount} pièce(s)` : undefined}
+              badge={String(liveDocsCount)}
             >
               {!hasDocs ? (
-                <div className="mb-4 p-3 rounded-lg border border-red-500/30 bg-red-500/10 flex items-start gap-2.5 text-xs text-red-700 dark:text-red-300">
-                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold block">Dossier incomplet : Aucun document n'est rattaché</span>
-                    <span className="text-[11px] opacity-90">
-                      Ce concessionnaire ne possède aucun contrat, acte de vente ou pièce d'identité archivé. Veuillez en ajouter ci-dessous pour régulariser son dossier.
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="mb-4 p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="font-medium">Dossier régularisé : {liveDocsCount} pièce(s) justificative(s) archivée(s)</span>
-                </div>
-              )}
+                <p className="mb-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                  Dossier incomplet : ajoutez ci-dessous le contrat, l'acte ou la pièce d'identité.
+                </p>
+              ) : null}
               <BuyerDocuments 
                 buyerId={acheteur.id}
                 buyerName={acheteur.buyer_name}

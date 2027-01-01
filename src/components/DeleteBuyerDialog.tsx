@@ -226,7 +226,7 @@ export function DeleteBuyerDialog({
           <div className="p-3.5 rounded-xl border border-border bg-muted/30 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-foreground">{acheteur.buyer_name}</span>
-              <Badge variant="outline" className="text-[11px] font-mono">
+              <Badge variant="outline" className="text-xs font-mono">
                 {acheteur.totalAchat.toLocaleString()} USD
               </Badge>
             </div>
@@ -248,7 +248,7 @@ export function DeleteBuyerDialog({
 
             {/* Liste rapide des RMB associés */}
             {(acheteur.parcelles.length > 0 || acheteur.hectares.length > 0) && (
-              <div className="pt-2 border-t border-border/50 text-[11px] text-muted-foreground">
+              <div className="pt-2 border-t border-border/50 text-xs text-muted-foreground">
                 <span>Numéros et RMB associés : </span>
                 <span className="font-mono font-medium text-foreground">
                   {[
@@ -264,7 +264,7 @@ export function DeleteBuyerDialog({
 
           {/* Choix du mode de suppression */}
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+            <Label className="text-xs font-semibold text-foreground">
               Que souhaitez-vous faire des terrains associés ?
             </Label>
 
@@ -289,11 +289,11 @@ export function DeleteBuyerDialog({
                       <Label htmlFor="free_lands" className="font-semibold text-xs text-foreground cursor-pointer">
                         Libérer les terrains (Remettre en disponible)
                       </Label>
-                      <Badge className="bg-emerald-600 text-white text-[9px] py-0 h-4">
+                      <Badge className="bg-emerald-600 text-white text-xs py-0 h-4">
                         Recommandé
                       </Badge>
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                       L'acquéreur est retiré de la liste. Ses parcelles et hectares redeviennent immédiatement 
                       <strong> disponibles</strong> et leurs numéros RMB sont libérés pour de futures inscriptions.
                     </p>
@@ -316,7 +316,7 @@ export function DeleteBuyerDialog({
                     <Label htmlFor="hard_delete" className="font-semibold text-xs text-destructive cursor-pointer">
                       Supprimer définitivement les parcelles
                     </Label>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                       Supprime complètement les lignes de parcelles créées de la base de données. 
                       Les hectares sont remis en disponible.
                     </p>
@@ -344,7 +344,7 @@ export function DeleteBuyerDialog({
           {/* Avertissement final */}
           <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <span className="text-[11px] leading-relaxed">
+            <span className="text-xs leading-relaxed">
               Cette action est immédiate et libérera les conflits RMB associés à cet acheteur.
             </span>
           </div>

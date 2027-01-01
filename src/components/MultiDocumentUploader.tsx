@@ -99,7 +99,7 @@ export function MultiDocumentUploader({
       {/* Documents existants (mode édition) */}
       {existingDocs.length > 0 && (
         <div className="space-y-2">
-          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
+          <p className="text-xs text-muted-foreground font-medium">
             Documents enregistrés
           </p>
           {existingDocs.map((doc) => (
@@ -169,7 +169,7 @@ export function MultiDocumentUploader({
       {docs.length > 0 && (
         <div className="space-y-3">
           {existingDocs.length > 0 && (
-            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">
+            <p className="text-xs text-muted-foreground font-medium">
               Nouveaux documents à ajouter
             </p>
           )}
@@ -238,7 +238,7 @@ export function MultiDocumentUploader({
                   onClick={() => fileRefs.current[doc.id]?.click()}
                 >
                   <Upload className={cn("w-4 h-4", doc.file ? "text-emerald-500" : "text-muted-foreground")} />
-                  <span className={cn("text-[10px] leading-tight", doc.file ? "text-emerald-600 font-semibold" : "text-muted-foreground")}>
+                  <span className={cn("text-xs leading-tight", doc.file ? "text-emerald-600 font-semibold" : "text-muted-foreground")}>
                     {doc.file ? doc.file.name.slice(0, 18) + (doc.file.name.length > 18 ? "…" : "") : "Fichier"}
                   </span>
                   <input
@@ -258,7 +258,7 @@ export function MultiDocumentUploader({
                   onClick={() => cameraRefs.current[doc.id]?.click()}
                 >
                   <Camera className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-[10px] text-muted-foreground leading-tight">Photo / Caméra</span>
+                  <span className="text-xs text-muted-foreground leading-tight">Photo / Caméra</span>
                   <input
                     ref={(el) => { cameraRefs.current[doc.id] = el; }}
                     type="file"

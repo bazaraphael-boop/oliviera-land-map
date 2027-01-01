@@ -54,6 +54,7 @@ import { construireSuite, memeRmb, type EntreeRmb } from "@/lib/suiteRmb";
 import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
 import { BuyerQuotaSuggestion } from "@/components/BuyerQuotaSuggestion";
+import { Chiffres } from "@/components/Chiffres";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
 import StatsCard from "@/components/StatsCard";
@@ -1758,7 +1759,7 @@ const Rapports = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <DashboardSidebar />
 
       <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-auto">
@@ -1769,64 +1770,22 @@ const Rapports = () => {
         />
 
         {/* Bandeau de chiffres clés (compact et lisible d'un coup d'œil) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 rounded-xl border border-border bg-card divide-y lg:divide-y-0 sm:divide-x divide-border mb-5">
-          <div className="px-4 py-3 min-w-0">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Revenus</p>
-            <p className="text-lg font-semibold text-foreground truncate">
-              {stats.totalRevenue.toLocaleString("fr-FR")} USD
-            </p>
-            <p className="text-xs text-muted-foreground">{stats.salesCount} vente{stats.salesCount > 1 ? "s" : ""}</p>
-          </div>
-
-          <div className="px-4 py-3 min-w-0">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Parcelles vendues</p>
-            <p className="text-lg font-semibold text-foreground truncate">
-              {stats.soldCount} <span className="text-xs font-normal text-muted-foreground">/ {stats.soldCount + stats.availableCount}</span>
-            </p>
-            <p className="text-xs text-muted-foreground">Taux d'occupation : {stats.salesRate.toFixed(1)}%</p>
-          </div>
-
-          <div className="px-4 py-3 min-w-0">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Disponibles</p>
-            <p className="text-lg font-semibold text-foreground truncate">{stats.availableCount}</p>
-            <p className="text-xs text-muted-foreground">
-              Prix moyen : {Math.round(stats.averagePrice).toLocaleString("fr-FR")} USD
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setReportSection("audit_rmb")}
-            className="px-4 py-3 min-w-0 text-left hover:bg-muted/50 transition-colors"
-            title="Ouvrir l'onglet Contrôle RMB"
-          >
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Numérotation RMB</p>
-            <div className="flex items-center gap-2 mt-0.5">
-              {totalMissingRmb === 0 && duplicateCount === 0 ? (
-                <span className="text-sm font-semibold text-emerald-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-4 h-4" /> Aucun problème
-                </span>
-              ) : (
-                <>
-                  {totalMissingRmb > 0 && (
-                    <span className="text-sm font-semibold text-orange-600">
-                      {totalMissingRmb} libre{totalMissingRmb > 1 ? "s" : ""}
-                    </span>
-                  )}
-                  {totalMissingRmb > 0 && duplicateCount > 0 && (
-                    <span className="text-muted-foreground">·</span>
-                  )}
-                  {duplicateCount > 0 && (
-                    <span className="text-sm font-semibold text-red-600">
-                      {duplicateCount} doublon{duplicateCount > 1 ? "s" : ""}
-                    </span>
-                  )}
-                </>
-              )}
-            </div>
-            <p className="text-xs text-primary mt-0.5">Vérifier la suite →</p>
-          </button>
-        </div>
+        <Chiffres
+          className="mb-5"
+          chiffres={[
+            { titre: "Revenus", valeur: `${stats.totalRevenue.toLocaleString("fr-FR")} USD`, detail: `${stats.salesCount} vente${stats.salesCount > 1 ? "s" : ""}` },
+            { titre: "Parcelles vendues", valeur: stats.soldCount.toLocaleString("fr-FR"), detail: `${stats.salesRate.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} % du total` },
+            { titre: "Disponibles", valeur: stats.availableCount.toLocaleString("fr-FR"), detail: `Prix moyen ${Math.round(stats.averagePrice).toLocaleString("fr-FR")} USD` },
+            {
+              titre: "Numéros RMB",
+              valeur: duplicateCount > 0
+                ? <span className="text-destructive">{duplicateCount} doublon{duplicateCount > 1 ? "s" : ""}</span>
+                : "Aucun doublon",
+              detail: `${totalMissingRmb} numéro${totalMissingRmb > 1 ? "s" : ""} libre${totalMissingRmb > 1 ? "s" : ""}`,
+              onClick: () => setReportSection("audit_rmb"),
+            },
+          ]}
+        />
 
         {/* Navigation principale en 3 onglets + Filtres contextuels */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-border pb-3">
@@ -1968,7 +1927,7 @@ const Rapports = () => {
                 <div className="flex items-center gap-2.5 text-xs sm:text-sm">
                   <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
                   <span>
-                    <strong className="text-red-600">{duplicateCount} numéro(s) RMB en doublon</strong> ont été détectés dans le cadastre.
+                    <strong className="text-red-600">{duplicateCount > 1 ? `${duplicateCount} numéros RMB sont utilisés` : "Un numéro RMB est utilisé"}</strong> plusieurs fois.
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -2046,14 +2005,14 @@ const Rapports = () => {
                             return [value, "Ventes"];
                           }}
                         />
-                        <Bar dataKey="ventes" radius={[6, 6, 0, 0]}>
+                        <Bar dataKey="ventes" radius={[4, 4, 0, 0]} maxBarSize={56}>
                           {monthlyData.map((entry) => (
                             <Cell
                               key={entry.sortKey}
                               fill={
                                 entry.sortKey === selectedMonth
-                                  ? "hsl(160, 84%, 39%)"
-                                  : "hsl(217, 91%, 60%)"
+                                  ? "hsl(var(--secondary))"
+                                  : "hsl(var(--primary))"
                               }
                             />
                           ))}
@@ -2270,7 +2229,7 @@ const Rapports = () => {
               <Card key={rmb} className="p-3 sm:p-4 border-red-200">
                 <div className="mb-2 sm:mb-3 pb-2 sm:pb-3 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h3 className="font-semibold text-sm sm:text-lg text-red-600">
-                    RMB: {rmb}
+                    {rmb}
                     <span className="ml-2 text-xs text-muted-foreground">
                       ({parcelles.length} parcelles)
                     </span>
@@ -2304,11 +2263,11 @@ const Rapports = () => {
                               {parcelle.hectares?.name || "N/A"}
                             </span>
                           </p>
-                          <p className="text-[10px] sm:text-sm text-muted-foreground">
+                          <p className="text-xs sm:text-sm text-muted-foreground">
                             {parcelle.surface} m² • {parcelle.prix?.toLocaleString()} USD
                           </p>
                         </div>
-                        <span className={`px-2 py-0.5 text-[10px] sm:text-xs font-semibold rounded shrink-0 ${
+                        <span className={`px-2 py-0.5 text-xs sm:text-xs font-semibold rounded shrink-0 ${
                           parcelle.status === "vendu" 
                             ? "bg-green-500/20 text-green-700" 
                             : "bg-blue-500/20 text-blue-700"
@@ -2322,11 +2281,11 @@ const Rapports = () => {
                           <p className="text-xs font-medium text-foreground">
                             Acheteur: {parcelle.buyer_name || "Non renseigné"}
                           </p>
-                          <div className="grid grid-cols-2 gap-1 mt-1 text-[10px] sm:text-xs text-muted-foreground">
-                            <p>📞 {parcelle.buyer_phone || "N/A"}</p>
-                            <p>📧 {parcelle.buyer_email || "N/A"}</p>
-                            <p>📅 {parcelle.sale_date ? new Date(parcelle.sale_date).toLocaleDateString() : "N/A"}</p>
-                            <p>💰 {parcelle.amount_paid?.toLocaleString() || 0} USD</p>
+                          <div className="grid grid-cols-2 gap-1 mt-1 text-xs sm:text-xs text-muted-foreground">
+                            <p>{parcelle.buyer_phone || "N/A"}</p>
+                            <p>{parcelle.buyer_email || "N/A"}</p>
+                            <p>{parcelle.sale_date ? new Date(parcelle.sale_date).toLocaleDateString() : "N/A"}</p>
+                            <p>{parcelle.amount_paid?.toLocaleString() || 0} USD</p>
                           </div>
                         </div>
                       )}
@@ -2367,7 +2326,7 @@ const Rapports = () => {
                     <ListOrdered className="w-4 h-4 shrink-0" />
                     <span>Numéros libres que vous pouvez utiliser :</span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Cliquez sur un numéro pour l'assigner à l'élément de votre choix :
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-1">
@@ -2399,7 +2358,7 @@ const Rapports = () => {
 
               {/* Liste des éléments en doublon avec champ d'édition */}
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <h4 className="text-xs font-bold text-muted-foreground">
                   Éléments enregistrés avec {selectedDuplicateEntry.rmbFormatted}
                 </h4>
 
@@ -2417,12 +2376,12 @@ const Rapports = () => {
                             <span className="font-bold text-sm sm:text-base text-foreground">
                               {isParcelle ? `Parcelle ${item.numero}` : item.name}
                             </span>
-                            <Badge variant="outline" className="text-[10px] uppercase font-semibold">
+                            <Badge variant="outline" className="text-xs font-semibold">
                               {isParcelle ? "Parcelle" : "Hectare"}
                             </Badge>
                             <Badge
                               className={cn(
-                                "text-[10px] font-semibold",
+                                "text-xs font-semibold",
                                 item.status === "vendu" || item.status === "sold"
                                   ? "bg-blue-500/15 text-blue-700 dark:text-blue-400"
                                   : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
@@ -2499,7 +2458,7 @@ const Rapports = () => {
 
                         {/* Raccourcis pour assigner un numéro manquant à cet élément précis */}
                         {missingRmbSuggestions.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-muted-foreground">
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
                             <span>Choisir un numéro libre :</span>
                             {missingRmbSuggestions.slice(0, 6).map((sug) => (
                               <button
@@ -2511,7 +2470,7 @@ const Rapports = () => {
                                     [item.id]: sug,
                                   }))
                                 }
-                                className="px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors"
+                                className="px-1.5 py-0.5 rounded text-xs font-mono font-medium bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors"
                               >
                                 {sug}
                               </button>
@@ -2616,7 +2575,7 @@ const Rapports = () => {
                       Parcelle dans hectare
                     </div>
                   </div>
-                  <div className="text-[10px] text-muted-foreground leading-tight">
+                  <div className="text-xs text-muted-foreground leading-tight">
                     Rattachée à un hectare (600 m²)
                   </div>
                 </button>
@@ -2660,7 +2619,7 @@ const Rapports = () => {
                       Parcelle seule
                     </div>
                   </div>
-                  <div className="text-[10px] text-muted-foreground leading-tight">
+                  <div className="text-xs text-muted-foreground leading-tight">
                     Autonome (hors hectare)
                   </div>
                 </button>
@@ -2700,7 +2659,7 @@ const Rapports = () => {
                       Demi-hectare
                     </div>
                   </div>
-                  <div className="text-[10px] text-muted-foreground leading-tight">
+                  <div className="text-xs text-muted-foreground leading-tight">
                     1/2 hectare (~5 000 m²)
                   </div>
                 </button>
@@ -2740,7 +2699,7 @@ const Rapports = () => {
                       Hectare complet
                     </div>
                   </div>
-                  <div className="text-[10px] text-muted-foreground leading-tight">
+                  <div className="text-xs text-muted-foreground leading-tight">
                     Grande concession (~10 000 m²)
                   </div>
                 </button>
@@ -2934,7 +2893,7 @@ const Rapports = () => {
                         }}
                         className="mt-1 h-9 text-xs"
                       />
-                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                      <span className="text-xs text-muted-foreground mt-0.5 block">
                         Base concessionnaire : 1 parcelle standard = 600 m²
                       </span>
                     </div>
@@ -2942,7 +2901,7 @@ const Rapports = () => {
                     <div className="flex flex-col justify-end">
                       <div className="p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 flex items-center justify-between">
                         <div>
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                          <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                             <Layers className="w-3.5 h-3.5" />
                             <span>Quota d'achat calculé</span>
                           </div>
@@ -3086,7 +3045,7 @@ const Rapports = () => {
                         }}
                         className="mt-1 h-9 text-xs"
                       />
-                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                      <span className="text-xs text-muted-foreground mt-0.5 block">
                         Base concessionnaire : 1 parcelle standard = 600 m²
                       </span>
                     </div>
@@ -3094,7 +3053,7 @@ const Rapports = () => {
                     <div className="flex flex-col justify-end">
                       <div className="p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 flex items-center justify-between">
                         <div>
-                          <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
+                          <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                             <Layers className="w-3.5 h-3.5" />
                             <span>Quota d'achat calculé</span>
                           </div>
@@ -3160,7 +3119,7 @@ const Rapports = () => {
                         }}
                         className="mt-1 h-9 text-xs"
                       />
-                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                      <span className="text-xs text-muted-foreground mt-0.5 block">
                         Base demi-hectare : 5 000 m² (~8 parcelles)
                       </span>
                     </div>
@@ -3170,7 +3129,7 @@ const Rapports = () => {
                         <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
                           Quota d'achat : Demi-hectare (~5 000 m²)
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           Équivalent de 8 parcelles de 600 m² (1/2 hectare)
                         </div>
                       </div>
@@ -3230,7 +3189,7 @@ const Rapports = () => {
                         }}
                         className="mt-1 h-9 text-xs"
                       />
-                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                      <span className="text-xs text-muted-foreground mt-0.5 block">
                         Base concession : 10 000 m² (~15 parcelles)
                       </span>
                     </div>
@@ -3240,7 +3199,7 @@ const Rapports = () => {
                         <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
                           Quota d'achat : 1 Hectare complet (10 000 m²)
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                           Équivalent d'une grande concession de ~15 parcelles
                         </div>
                       </div>
@@ -3261,7 +3220,7 @@ const Rapports = () => {
 
                 <div className={`grid grid-cols-1 ${missingForm.saleType === "a_renseigner" ? "sm:grid-cols-1" : "sm:grid-cols-2 md:grid-cols-4"} gap-3`}>
                   <div>
-                    <Label className="text-[11px]">Type de vente</Label>
+                    <Label className="text-xs">Type de vente</Label>
                     <Select
                       value={missingForm.saleType}
                       onValueChange={(val: "normal" | "onereux" | "a_renseigner") =>
@@ -3287,7 +3246,7 @@ const Rapports = () => {
                   {missingForm.saleType !== "a_renseigner" && (
                     <>
                       <div>
-                        <Label className="text-[11px]">Prix total (USD)</Label>
+                        <Label className="text-xs">Prix total (USD)</Label>
                         <Input
                           type="number"
                           disabled={missingForm.saleType === "onereux"}
@@ -3305,7 +3264,7 @@ const Rapports = () => {
                       </div>
 
                       <div>
-                        <Label className="text-[11px]">Paiement</Label>
+                        <Label className="text-xs">Paiement</Label>
                         <Select
                           disabled={missingForm.saleType === "onereux"}
                           value={missingForm.paymentType}
@@ -3328,7 +3287,7 @@ const Rapports = () => {
                       </div>
 
                       <div>
-                        <Label className="text-[11px]">Date de transaction</Label>
+                        <Label className="text-xs">Date de transaction</Label>
                         <Input
                           type="date"
                           value={missingForm.saleDate}
@@ -3352,7 +3311,7 @@ const Rapports = () => {
                       <span className="font-semibold block text-amber-900 dark:text-amber-200">
                         Informations financières et date en attente
                       </span>
-                      <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                      <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
                         Le prix, les modalités de paiement et la date de vente sont masqués car ils seront complétés ultérieurement lors de la régularisation de la transaction.
                       </p>
                     </div>
@@ -3363,7 +3322,7 @@ const Rapports = () => {
                 {missingForm.paymentType === "partiel" && missingForm.saleType !== "onereux" && missingForm.saleType !== "a_renseigner" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-border/60">
                     <div>
-                      <Label className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      <Label className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         Montant déjà payé (USD)
                       </Label>
                       <Input
@@ -3377,7 +3336,7 @@ const Rapports = () => {
                       />
                     </div>
                     <div>
-                      <Label className="text-[11px] font-semibold text-orange-700 dark:text-orange-400">
+                      <Label className="text-xs font-semibold text-orange-700 dark:text-orange-400">
                         Reste à payer (USD)
                       </Label>
                       <div className="mt-1 h-8 px-3 rounded-md bg-orange-500/10 border border-orange-500/20 text-orange-700 dark:text-orange-300 font-bold text-xs flex items-center">

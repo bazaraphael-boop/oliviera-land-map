@@ -193,7 +193,7 @@ export function BuyerCard({
                 {visibleLots.map((l, i) => (
                   <span
                     key={i}
-                    className={`px-1.5 py-0.5 rounded bg-muted font-mono text-[11px] ${
+                    className={`px-1.5 py-0.5 rounded bg-muted font-mono text-xs ${
                       l.pending ? "text-amber-700 dark:text-amber-400" : "text-foreground/80"
                     }`}
                   >
@@ -202,7 +202,7 @@ export function BuyerCard({
                   </span>
                 ))}
                 {hiddenLotsCount > 0 && (
-                  <span className="text-[11px] text-muted-foreground">+{hiddenLotsCount}</span>
+                  <span className="text-xs text-muted-foreground">+{hiddenLotsCount}</span>
                 )}
               </span>
             )}

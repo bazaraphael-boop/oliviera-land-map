@@ -26,7 +26,7 @@ const SimpleLink = ({ item, active, onNavigate }: { item: NavItem; active: boole
 );
 
 const GroupLabel = ({ children }: { children: React.ReactNode }) => (
-  <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+  <p className="px-3 mb-2 text-xs font-semibold text-muted-foreground">
     {children}
   </p>
 );
@@ -98,7 +98,7 @@ const SidebarContent = ({ onNavigate }: { onNavigate?: () => void }) => {
                   >
                     <span
                       className={cn(
-                        "relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold shrink-0 border",
+                        "relative z-10 flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold shrink-0 border",
                         active
                           ? "bg-primary text-primary-foreground border-primary"
                           : done
@@ -117,7 +117,7 @@ const SidebarContent = ({ onNavigate }: { onNavigate?: () => void }) => {
                       >
                         {step.label}
                       </span>
-                      <span className="block text-[11px] text-muted-foreground truncate">{step.hint}</span>
+                      <span className="block text-xs text-muted-foreground truncate">{step.hint}</span>
                     </span>
                   </Link>
                 </li>
@@ -184,13 +184,13 @@ const DashboardSidebar = () => {
           <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-primary">
             <MapPin className="w-4 h-4 text-primary-foreground" />
           </div>
-          <span className="font-bold text-sm text-foreground">Concession MJO</span>
+          <span className="font-bold text-sm text-foreground">Concession d'Oliveira</span>
         </div>
 
         <NotificationBell />
       </div>
 
-      <div className="lg:hidden h-[60px]" />
+      <div className="h-[60px] shrink-0 lg:hidden" />
 
       {/* Desktop */}
       <aside className="hidden lg:flex w-64 bg-card h-screen flex-col border-r border-border sticky top-0 shrink-0">

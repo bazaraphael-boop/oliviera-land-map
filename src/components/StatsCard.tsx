@@ -14,9 +14,9 @@ const StatsCard = ({ title, value, subtitle, icon: Icon, colorClass }: StatsCard
     <Card className={`p-3 sm:p-6 border-0 ${colorClass}`}>
       <div className="flex items-start justify-between">
         <div className="min-w-0 flex-1">
-          <p className="text-white/80 text-[10px] sm:text-sm font-medium mb-1 sm:mb-2 truncate">{title}</p>
+          <p className="text-white/80 text-xs sm:text-sm font-medium mb-1 sm:mb-2 truncate">{title}</p>
           <h3 className="text-white text-lg sm:text-3xl font-bold mb-0.5 sm:mb-1 truncate">{value}</h3>
-          <p className="text-white/70 text-[9px] sm:text-xs truncate">{subtitle}</p>
+          <p className="text-white/70 text-xs sm:text-xs truncate">{subtitle}</p>
         </div>
         <div className="bg-white/10 p-2 sm:p-3 rounded-lg shrink-0 ml-2">
           <Icon className="w-4 h-4 sm:w-6 sm:h-6 text-white" />

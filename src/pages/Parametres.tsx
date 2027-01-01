@@ -148,7 +148,7 @@ const Parametres = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <DashboardSidebar />
 
       <div className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">

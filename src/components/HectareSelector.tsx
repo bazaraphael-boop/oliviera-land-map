@@ -217,7 +217,7 @@ export function HectareSelector({
                               style={{ width: `${quota.pct}%` }}
                             />
                           </div>
-                          <span className={cn("text-[10px] font-bold shrink-0", quota.textColor)}>
+                          <span className={cn("text-xs font-bold shrink-0", quota.textColor)}>
                             {quota.label}
                           </span>
                         </div>
@@ -231,7 +231,7 @@ export function HectareSelector({
 
           {/* Footer */}
           <div className="border-t border-border px-3 py-1.5 bg-muted/20">
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {filtered.length} hectare{filtered.length > 1 ? "s" : ""} · Cliquez pour sélectionner
             </p>
           </div>

@@ -38,8 +38,8 @@ export function InstallAppButton({ className, variant = "sidebar" }: InstallAppB
               <span className="truncate leading-tight">
                 {isInstalled ? "Appli sur le bureau" : "Ajouter sur le bureau"}
               </span>
-              <span className="text-[10px] text-muted-foreground font-normal leading-tight">
-                {isInstalled ? "Déjà installée (1-clic)" : "Accès direct Windows/Mac"}
+              <span className="text-xs text-muted-foreground font-normal leading-tight">
+                {isInstalled ? "Déjà installée (1-clic)" : "Accès en un clic"}
               </span>
             </div>
           </div>

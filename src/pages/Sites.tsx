@@ -23,6 +23,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useNotify } from "@/hooks/useNotify";
+import { Chiffres, Jauge } from "@/components/Chiffres";
+import { afficherRmb } from "@/lib/rmbSuite";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +67,8 @@ interface SiteStats {
   surface_disponible: number;
   rate_epuisement: number;
 }
+
+const ha = (n: number) => Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 
 const Sites = () => {
   const navigate = useNavigate();
@@ -460,7 +464,7 @@ const Sites = () => {
   }, 0);
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <DashboardSidebar />
       <div className="flex-1 overflow-auto">
         <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
@@ -558,37 +562,15 @@ const Sites = () => {
 
           {/* Résumé global harmonisé à 100% avec le Tableau de Bord */}
           {sites.length > 0 && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-              <Card className="p-3 sm:p-4 border-border/60">
-                <p className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground truncate">Sites</p>
-                <p className="text-lg sm:text-2xl font-bold text-foreground mt-1 tabular-nums truncate">{sites.length}</p>
-                <p className="text-[10px] sm:text-xs text-muted-foreground truncate">enregistrés</p>
-              </Card>
-
-              <Card className="p-3 sm:p-4 border-border/60">
-                <p className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground truncate">Surface totale</p>
-                <p className="text-lg sm:text-2xl font-bold text-foreground mt-1 tabular-nums truncate">{totalSurface.toFixed(2)} ha</p>
-                <p className="text-[10px] sm:text-xs text-muted-foreground truncate">portefeuille concession</p>
-              </Card>
-
-              <Card className="p-3 sm:p-4 border-border/60">
-                <p className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground truncate">Surface épuisée</p>
-                <p className="text-lg sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums truncate">
-                  {totalHectaresEpuises.toFixed(2)} ha
-                </p>
-                <p className="text-[10px] sm:text-xs text-muted-foreground truncate">
-                  {globalRateEpuisement.toFixed(1)}% ({totalQuotasEpuisesParcelles} p. cumulées)
-                </p>
-              </Card>
-
-              <Card className="p-3 sm:p-4 border-border/60">
-                <p className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground truncate">Hectares suivis</p>
-                <p className="text-lg sm:text-2xl font-bold text-foreground mt-1 tabular-nums truncate">{hectares.length}</p>
-                <p className="text-[10px] sm:text-xs text-muted-foreground truncate">
-                  {directSoldHectaresCount} vendus directs · {globalRemainingHa.toFixed(2)} ha disp.
-                </p>
-              </Card>
-            </div>
+            <Chiffres
+              className="mb-6"
+              chiffres={[
+                { titre: "Sites", valeur: sites.length },
+                { titre: "Surface totale", valeur: `${ha(totalSurface)} ha` },
+                { titre: "Surface vendue", valeur: `${ha(totalHectaresEpuises)} ha`, detail: `${ha(globalRateEpuisement)} % de la concession` },
+                { titre: "Surface disponible", valeur: `${ha(globalRemainingHa)} ha`, detail: `${hectares.length} hectares suivis` },
+              ]}
+            />
           )}
 
           {/* Bannière informative si des hectares ne sont pas encore affectés à un site */}
@@ -640,97 +622,43 @@ const Sites = () => {
                 : 0;
 
               return (
-                <Card key={site.id} className="overflow-hidden border-border/60 hover:shadow-elegant transition-shadow flex flex-col">
-                  {/* En-tête */}
-                  <div className="flex items-start justify-between gap-2 p-4 sm:p-5 bg-muted/40 border-b border-border/60">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-gradient-hero flex items-center justify-center shrink-0">
-                        <MapPin className="w-5 h-5 text-primary-foreground" />
-                      </div>
-                      <div className="min-w-0">
-                        <h3 className="font-semibold text-foreground truncate">{site.name}</h3>
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          {site.surface_totale} ha · {stats.hectares_count} hectare{stats.hectares_count > 1 ? "s" : ""} rattaché{stats.hectares_count > 1 ? "s" : ""}
-                        </p>
-                      </div>
+                <Card key={site.id} className="flex flex-col overflow-hidden rounded-xl shadow-none">
+                  <div className="flex items-start justify-between gap-2 px-5 pt-5">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-lg font-semibold text-foreground">{site.name}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {ha(site.surface_totale)} ha, {stats.hectares_count} hectare{stats.hectares_count > 1 ? "s" : ""} suivi{stats.hectares_count > 1 ? "s" : ""}
+                      </p>
                     </div>
-                    <div className="flex gap-1 shrink-0">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(site)}>
-                        <Edit className="w-4 h-4" />
+                    <div className="-mr-2 -mt-1 flex shrink-0">
+                      <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" aria-label={`Modifier ${site.name}`} title="Modifier" onClick={() => handleEdit(site)}>
+                        <Edit className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-destructive" onClick={() => handleDelete(site.id)}>
-                        <Trash2 className="w-4 h-4" />
+                      <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-destructive" aria-label={`Supprimer ${site.name}`} title="Supprimer" onClick={() => handleDelete(site.id)}>
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   </div>
 
-                  {/* Indicateurs avec règle cadastrale consolidée 1 ha = 15 parcelles */}
-                  <div className="p-4 sm:p-5 space-y-4 flex-1">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="rounded-lg border border-border/60 p-3 bg-muted/20">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Épuisée / Vendue</p>
-                        <p className={`text-base font-bold tabular-nums ${getQuotaColor(stats.rate_epuisement)}`}>
-                          {stats.surface_vendue.toFixed(2)} ha
-                        </p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                          {stats.direct_sold_ha.toFixed(2)} ha dir. + {stats.sold_parcelles_count} p.
-                        </p>
-                      </div>
-                      <div className="rounded-lg border border-border/60 p-3 bg-muted/20">
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Disponible</p>
-                        <p className="text-base font-bold text-foreground tabular-nums">
-                          {stats.surface_disponible.toFixed(2)} ha
-                        </p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                          sur {site.surface_totale} ha
-                        </p>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between text-xs mb-1.5">
-                        <span className="text-muted-foreground">Taux d'épuisement foncier</span>
-                        <span className={`font-semibold tabular-nums ${getQuotaColor(stats.rate_epuisement)}`}>
-                          {stats.rate_epuisement.toFixed(1)}%
-                        </span>
-                      </div>
-                      <Progress value={stats.rate_epuisement} className="h-1.5" />
-                    </div>
-
-                    {site.quota_percentage > 0 && (
-                      <div>
-                        <div className="flex justify-between text-xs mb-1.5">
-                          <span className="text-muted-foreground">Quota autorisé consommé</span>
-                          <span className={`font-medium tabular-nums ${getQuotaColor(quotaUsed)}`}>
-                            {quotaUsed.toFixed(1)}% / {site.quota_percentage}%
-                          </span>
+                  <div className="flex-1 space-y-3 px-5 py-4">
+                    <Jauge valeur={stats.surface_vendue} total={site.surface_totale} libelle={`${ha(stats.rate_epuisement)} % vendu`} />
+                    <dl className="space-y-1.5 text-sm">
+                      <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Vendu</dt><dd className="font-medium tabular-nums">{ha(stats.surface_vendue)} ha ({ha(stats.rate_epuisement)} %)</dd></div>
+                      <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Disponible</dt><dd className="font-medium tabular-nums">{ha(stats.surface_disponible)} ha</dd></div>
+                      {site.quota_percentage > 0 && (
+                        <div className="flex justify-between gap-4">
+                          <dt className="text-muted-foreground">Quota autorisé utilisé</dt>
+                          <dd className={`font-medium tabular-nums ${quotaUsed >= 100 ? "text-destructive" : ""}`}>{ha(quotaUsed)} % de {ha(site.quota_percentage)} %</dd>
                         </div>
-                        <Progress value={Math.min(quotaUsed, 100)} className="h-1.5" />
-                      </div>
-                    )}
-
-                    <div>
-                      <div className="flex justify-between text-xs mb-1.5">
-                        <span className="text-muted-foreground">Hectares découpés / suivis</span>
-                        <span className="text-foreground font-medium tabular-nums">
-                          {stats.hectares_count} / {Math.floor(site.surface_totale)} ha
-                        </span>
-                      </div>
-                      <Progress
-                        value={(stats.hectares_count / Math.max(Math.floor(site.surface_totale), 1)) * 100}
-                        className="h-1.5"
-                      />
-                    </div>
+                      )}
+                    </dl>
                   </div>
 
-                  {/* Pied de carte */}
-                  <button
-                    onClick={() => showSiteHectares(site.id, site.name)}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-primary border-t border-border/60 hover:bg-muted/60 transition-colors"
-                  >
-                    <Grid3X3 className="w-4 h-4" />
-                    Voir les hectares & parcelles ({stats.hectares_count})
-                  </button>
+                  <div className="px-5 pb-5">
+                    <Button variant="outline" className="w-full" onClick={() => showSiteHectares(site.id, site.name)}>
+                      Voir les hectares{stats.hectares_count > 0 ? ` (${stats.hectares_count})` : ""}
+                    </Button>
+                  </div>
                 </Card>
               );
             })}
@@ -875,24 +803,24 @@ const Sites = () => {
                                     <span className="font-medium text-foreground">{hectare.buyer_name}</span>
                                   </div>
                                   {hectare.buyer_phone && (
-                                    <div className="text-muted-foreground">📞 {hectare.buyer_phone}</div>
+                                    <div className="text-muted-foreground">{hectare.buyer_phone}</div>
                                   )}
                                   {hectare.buyer_email && (
                                     <div className="text-muted-foreground">✉️ {hectare.buyer_email}</div>
                                   )}
                                   {hectare.sale_date && (
                                     <div className="text-muted-foreground">
-                                      📅 {new Date(hectare.sale_date).toLocaleDateString('fr-FR')}
+                                      {new Date(hectare.sale_date).toLocaleDateString('fr-FR')}
                                     </div>
                                   )}
                                   {hectare.rmb_number && (
-                                    <div className="text-muted-foreground">📋 RMB: {hectare.rmb_number}</div>
+                                    <div className="text-muted-foreground">{afficherRmb(hectare.rmb_number)}</div>
                                   )}
                                   {hectare.buyer_profession && (
                                     <div className="text-muted-foreground">💼 {hectare.buyer_profession}</div>
                                   )}
                                   {hectare.buyer_address && (
-                                    <div className="text-muted-foreground sm:col-span-2">📍 {hectare.buyer_address}</div>
+                                    <div className="text-muted-foreground sm:col-span-2">{hectare.buyer_address}</div>
                                   )}
                                 </div>
                                 {hectare.amount_paid != null && Number(hectare.amount_paid) > 0 && (
@@ -957,13 +885,13 @@ const Sites = () => {
                                               Parcelle {parcelle.numero}
                                             </span>
                                             {pCount > 1 && (
-                                              <Badge className="text-[10px] bg-emerald-600 text-white font-semibold px-1.5 py-0">
+                                              <Badge className="text-xs bg-emerald-600 text-white font-semibold px-1.5 py-0">
                                                 {pCount} parcelles ({parcelle.surface} m²)
                                               </Badge>
                                             )}
                                             <Badge
                                               variant={isOccupied ? "destructive" : "secondary"}
-                                              className="text-[10px] px-1.5 py-0"
+                                              className="text-xs px-1.5 py-0"
                                             >
                                               {isOccupied ? "Occupée" : "Disponible"}
                                             </Badge>
@@ -975,7 +903,7 @@ const Sites = () => {
 
                                         {parcelle.rmb_number && (
                                           <span className="text-xs bg-muted px-2 py-0.5 rounded text-muted-foreground shrink-0 font-mono">
-                                            RMB: {parcelle.rmb_number}
+                                            {afficherRmb(parcelle.rmb_number)}
                                           </span>
                                         )}
                                       </div>
@@ -987,14 +915,14 @@ const Sites = () => {
                                             <span className="text-foreground font-medium">{parcelle.buyer_name}</span>
                                           </div>
                                           {parcelle.buyer_phone && (
-                                            <div className="text-muted-foreground">📞 {parcelle.buyer_phone}</div>
+                                            <div className="text-muted-foreground">{parcelle.buyer_phone}</div>
                                           )}
                                           {parcelle.buyer_email && (
                                             <div className="text-muted-foreground">✉️ {parcelle.buyer_email}</div>
                                           )}
                                           {parcelle.sale_date && (
                                             <div className="text-muted-foreground">
-                                              📅 {new Date(parcelle.sale_date).toLocaleDateString('fr-FR')}
+                                              {new Date(parcelle.sale_date).toLocaleDateString('fr-FR')}
                                             </div>
                                           )}
                                           {parcelle.amount_paid != null && Number(parcelle.amount_paid) > 0 && (

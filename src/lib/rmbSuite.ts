@@ -340,3 +340,8 @@ export function areRmbConflicting(rmbA?: string | null, rmbB?: string | null): b
   return parsedA.normalized === parsedB.normalized;
 }
 
+/** « 012 » et « RMB 012 » s'affichent « RMB 012 », sans répéter le préfixe. */
+export const afficherRmb = (rmb?: string | null) => {
+  const numero = (rmb ?? "").trim().replace(/^(rmb\s*[-_#:/]?\s*)+/i, "");
+  return numero ? `RMB ${numero}` : "";
+};

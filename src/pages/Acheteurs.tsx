@@ -1527,7 +1527,7 @@ const Acheteurs = () => {
   ];
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <DashboardSidebar />
 
       <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-x-hidden">
@@ -1791,7 +1791,7 @@ const Acheteurs = () => {
             <form onSubmit={handleEditIdentification} className="space-y-4 pt-4">
               {/* Identité */}
               <div className="space-y-3 p-3 bg-muted/30 rounded-lg">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Identité</p>
+                <p className="text-xs font-semibold text-muted-foreground">Identité</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm font-medium">Nom complet *</Label>
@@ -1817,7 +1817,7 @@ const Acheteurs = () => {
 
               {/* Naissance */}
               <div className="space-y-3 p-3 bg-muted/30 rounded-lg">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Naissance</p>
+                <p className="text-xs font-semibold text-muted-foreground">Naissance</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm font-medium">Lieu de naissance</Label>
@@ -1842,7 +1842,7 @@ const Acheteurs = () => {
 
               {/* État civil */}
               <div className="space-y-3 p-3 bg-muted/30 rounded-lg">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">État civil</p>
+                <p className="text-xs font-semibold text-muted-foreground">État civil</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm font-medium">Situation matrimoniale</Label>
@@ -1877,7 +1877,7 @@ const Acheteurs = () => {
 
               {/* Contact */}
               <div className="space-y-3 p-3 bg-muted/30 rounded-lg">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contact</p>
+                <p className="text-xs font-semibold text-muted-foreground">Contact</p>
                 <div className="space-y-3">
                   <div>
                     <Label className="text-sm font-medium">Adresse</Label>
@@ -1914,7 +1914,7 @@ const Acheteurs = () => {
 
               {/* Origine */}
               <div className="space-y-3 p-3 bg-muted/30 rounded-lg">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Origine</p>
+                <p className="text-xs font-semibold text-muted-foreground">Origine</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <Label className="text-sm font-medium">Village d'origine</Label>
@@ -2031,7 +2031,7 @@ const Acheteurs = () => {
             <div className="space-y-5 py-4">
               {/* Presets rapides de date */}
               <div>
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 block">
+                <Label className="text-xs font-semibold text-muted-foreground mb-2 block">
                   Sélection rapide de période
                 </Label>
                 <div className="flex flex-wrap gap-1.5">
@@ -2096,7 +2096,7 @@ const Acheteurs = () => {
                     onChange={(e) => setExportStartDate(e.target.value)}
                     className="bg-background h-9 text-xs"
                   />
-                  <p className="text-[11px] text-muted-foreground mt-1">Laisser vide pour remonter au début</p>
+                  <p className="text-xs text-muted-foreground mt-1">Laisser vide pour remonter au début</p>
                 </div>
 
                 <div>
@@ -2110,7 +2110,7 @@ const Acheteurs = () => {
                     onChange={(e) => setExportEndDate(e.target.value)}
                     className="bg-background h-9 text-xs"
                   />
-                  <p className="text-[11px] text-muted-foreground mt-1">Date d'échéance de la liste</p>
+                  <p className="text-xs text-muted-foreground mt-1">Date d'échéance de la liste</p>
                 </div>
               </div>
 
@@ -2130,7 +2130,7 @@ const Acheteurs = () => {
                     <SelectContent>
                       <SelectItem value="all">Tous les concessionnaires</SelectItem>
                       <SelectItem value="missing" className="text-red-600 font-medium">
-                        ⚠️ Documents non ajoutés uniquement
+                        Documents non ajoutés uniquement
                       </SelectItem>
                       <SelectItem value="with" className="text-emerald-600 font-medium">
                         ✓ Avec documents uniquement
@@ -2171,7 +2171,7 @@ const Acheteurs = () => {
                   <span className="text-muted-foreground font-medium">Dossiers sans document :</span>
                   {buyersForExport.filter((b) => !b.has_documents).length > 0 ? (
                     <span className="font-bold text-red-600 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
-                      ⚠️ {buyersForExport.filter((b) => !b.has_documents).length} dossier(s) incomplet(s)
+                      {buyersForExport.filter((b) => !b.has_documents).length} dossier(s) incomplet(s)
                     </span>
                   ) : (
                     <span className="font-medium text-emerald-600">✓ Tous ont des documents</span>

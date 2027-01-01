@@ -1,3 +1,4 @@
+import { afficherRmb } from "@/lib/rmbSuite";
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -194,7 +195,7 @@ export const RecentActivityFeed = () => {
           category: isPartiel ? "payments" : "sales",
           type: "sale_parcelle",
           title: `Vente de la Parcelle ${p.numero}`,
-          description: `Acquéreur : ${p.buyer_name}${p.rmb_number ? ` • RMB ${p.rmb_number}` : ""} • Montant : ${price.toLocaleString()} USD${isPartiel ? ` (Acompte versé : ${amountPaid.toLocaleString()} USD)` : ""}`,
+          description: [p.buyer_name, afficherRmb(p.rmb_number), price > 0 ? `${price.toLocaleString("fr-FR")} USD` : null, isPartiel ? `${amountPaid.toLocaleString("fr-FR")} USD versés` : null].filter(Boolean).join(", "),
           timestamp: rawDate,
           buyerName: p.buyer_name,
           targetName: `Parcelle ${p.numero}`,
@@ -217,7 +218,7 @@ export const RecentActivityFeed = () => {
           category: isPartiel ? "payments" : "sales",
           type: "sale_hectare",
           title: `Attribution de l'Hectare ${h.name}`,
-          description: `Concessionnaire : ${h.buyer_name}${h.rmb_number ? ` • RMB ${h.rmb_number}` : ""} • Surface : ${surface} ha • ${price.toLocaleString()} USD${isPartiel ? ` (Acompte : ${amountPaid.toLocaleString()} USD)` : ""}`,
+          description: [h.buyer_name, afficherRmb(h.rmb_number), `${surface.toLocaleString("fr-FR")} ha`, price > 0 ? `${price.toLocaleString("fr-FR")} USD` : null, isPartiel ? `${amountPaid.toLocaleString("fr-FR")} USD versés` : null].filter(Boolean).join(", "),
           timestamp: rawDate,
           buyerName: h.buyer_name,
           targetName: `Hectare ${h.name}`,
@@ -416,95 +417,16 @@ export const RecentActivityFeed = () => {
     };
   }, [activities]);
 
-  const getActivityIcon = (type: ActivityItem["type"]) => {
-    switch (type) {
-      case "document_buyer":
-        return {
-          icon: FileText,
-          bg: "bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 border-blue-500/20",
-          badge: "Document Acheteur",
-          badgeColor: "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30",
-        };
-      case "document_parcel":
-        return {
-          icon: Upload,
-          bg: "bg-cyan-500/10 text-cyan-600 dark:bg-cyan-500/20 dark:text-cyan-400 border-cyan-500/20",
-          badge: "Document Parcelle",
-          badgeColor: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/30",
-        };
-      case "sale_parcelle":
-        return {
-          icon: MapPin,
-          bg: "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border-emerald-500/20",
-          badge: "Vente Parcelle",
-          badgeColor: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
-        };
-      case "sale_hectare":
-        return {
-          icon: Layers,
-          bg: "bg-purple-500/10 text-purple-600 dark:bg-purple-500/20 dark:text-purple-400 border-purple-500/20",
-          badge: "Attribution Hectare",
-          badgeColor: "bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30",
-        };
-      case "payment":
-        return {
-          icon: CreditCard,
-          bg: "bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 border-amber-500/20",
-          badge: "Paiement / Acompte",
-          badgeColor: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",
-        };
-      default:
-        return {
-          icon: Activity,
-          bg: "bg-muted text-muted-foreground",
-          badge: "Activité",
-          badgeColor: "bg-muted text-muted-foreground",
-        };
-    }
-  };
+  const getActivityIcon = (type: ActivityItem["type"]) =>
+    ({ document_buyer: FileText, document_parcel: FileText, sale_parcelle: MapPin, sale_hectare: Layers, payment: CreditCard })[type as string] ?? Activity;
 
   return (
-    <Card className="p-4 sm:p-6 bg-card border-border shadow-sm">
-      {/* En-tête de section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
-              <Activity className="w-5 h-5 text-primary" />
-              Activités & Événements Récents
-            </h3>
-            <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              En direct
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Suivi des ajouts de documents, ventes de parcelles, attributions d'hectares et transactions en temps réel
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleManualRefresh}
-            disabled={refreshing}
-            className="h-8 text-xs gap-1.5"
-            title="Rafraîchir les activités"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            <span>Actualiser</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate("/documents")}
-            className="h-8 text-xs gap-1 text-primary hover:text-primary/90"
-          >
-            <span>Tous les documents</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </Button>
-        </div>
+    <Card className="rounded-xl p-5 shadow-none">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-semibold text-foreground">Dernières opérations</h2>
+        <Button variant="ghost" size="sm" onClick={handleManualRefresh} disabled={refreshing}>
+          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Actualiser
+        </Button>
       </div>
 
       {/* Barre de filtres et recherche */}
@@ -515,7 +437,7 @@ export const RecentActivityFeed = () => {
             size="sm"
             variant={selectedCategory === "all" ? "default" : "outline"}
             onClick={() => setSelectedCategory("all")}
-            className="h-8 text-xs font-medium rounded-lg shrink-0"
+            className="shrink-0"
           >
             Toutes ({counts.all})
           </Button>
@@ -523,7 +445,7 @@ export const RecentActivityFeed = () => {
             size="sm"
             variant={selectedCategory === "documents" ? "default" : "outline"}
             onClick={() => setSelectedCategory("documents")}
-            className="h-8 text-xs font-medium rounded-lg shrink-0 gap-1"
+            className="shrink-0"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>Documents ({counts.documents})</span>
@@ -532,16 +454,16 @@ export const RecentActivityFeed = () => {
             size="sm"
             variant={selectedCategory === "sales" ? "default" : "outline"}
             onClick={() => setSelectedCategory("sales")}
-            className="h-8 text-xs font-medium rounded-lg shrink-0 gap-1"
+            className="shrink-0"
           >
             <MapPin className="w-3.5 h-3.5" />
-            <span>Ventes & Terrains ({counts.sales})</span>
+            <span>Ventes ({counts.sales})</span>
           </Button>
           <Button
             size="sm"
             variant={selectedCategory === "payments" ? "default" : "outline"}
             onClick={() => setSelectedCategory("payments")}
-            className="h-8 text-xs font-medium rounded-lg shrink-0 gap-1"
+            className="shrink-0"
           >
             <CreditCard className="w-3.5 h-3.5" />
             <span>Paiements ({counts.payments})</span>
@@ -552,10 +474,11 @@ export const RecentActivityFeed = () => {
         <div className="relative min-w-[220px]">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
           <Input
-            placeholder="Filtrer par acquéreur, document..."
+            aria-label="Chercher une opération"
+            placeholder="Nom ou document"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-8 pl-8 text-xs bg-muted/40 border-border rounded-lg"
+            className="h-9 pl-8 border-border rounded-lg"
           />
         </div>
       </div>
@@ -576,102 +499,32 @@ export const RecentActivityFeed = () => {
         </div>
       ) : (
         <ScrollArea className="h-[420px] pr-3 -mr-3">
-          <div className="space-y-2.5 my-1">
+          <ul className="divide-y divide-border">
             {filteredActivities.map((act) => {
-              const meta = getActivityIcon(act.type);
-              const Icon = meta.icon;
-              const hasFile = Boolean(act.filePath || act.fileUrl);
-
+              const Icon = getActivityIcon(act.type);
               return (
-                <div
-                  key={act.id}
-                  className="p-3 sm:p-3.5 rounded-xl border border-border/70 bg-gradient-to-r from-card to-muted/20 hover:border-primary/40 hover:bg-muted/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
-                >
-                  <div className="flex items-start gap-3 min-w-0 flex-1">
-                    {/* Icône catégorie */}
-                    <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${meta.bg}`}>
-                      <Icon className="w-4 h-4" />
-                    </div>
-
-                    {/* Contenu textuel */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                        <span className="font-semibold text-sm text-foreground truncate">
-                          {act.title}
-                        </span>
-                        <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${meta.badgeColor}`}>
-                          {meta.badge}
-                        </Badge>
-                      </div>
-
-                      <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                        {act.description}
-                      </p>
-
-                      <div className="flex items-center gap-2 mt-1 text-[11px] text-muted-foreground/80">
-                        <Clock className="w-3 h-3 text-muted-foreground/60 shrink-0" />
-                        <span>{formatActivityDate(act.timestamp)}</span>
-                        {act.buyerName && (
-                          <>
-                            <span>•</span>
-                            <span className="text-foreground/80 font-medium truncate flex items-center gap-1">
-                              <User className="w-3 h-3 text-primary/70 shrink-0" />
-                              {act.buyerName}
-                            </span>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                <li key={act.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm sm:flex-nowrap">
+                  <Icon aria-hidden className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-medium text-foreground">{act.title}</p>
+                    <p className="break-words text-muted-foreground">{act.description}</p>
                   </div>
-
-                  {/* Actions contextuelles */}
-                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center pl-12 sm:pl-0">
-                    {hasFile && (
+                  <time className="shrink-0 whitespace-nowrap text-muted-foreground">{formatActivityDate(act.timestamp)}</time>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {Boolean(act.filePath || act.fileUrl) && (
                       <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleDownload(act)}
-                          disabled={downloadingId === act.id}
-                          className="h-8 px-2.5 text-xs gap-1 font-medium border-primary/30 hover:bg-primary/10 text-primary"
-                          title="Télécharger la pièce justificative"
-                        >
-                          {downloadingId === act.id ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <Download className="w-3.5 h-3.5" />
-                          )}
-                          <span className="hidden sm:inline">Télécharger</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handlePreview(act)}
-                          className="h-8 w-8 p-0"
-                          title="Aperçu du document"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
+                        <Button size="icon" variant="ghost" className="h-9 w-9" onClick={() => handlePreview(act)} aria-label={`Voir ${act.title}`} title="Aperçu"><Eye className="h-4 w-4" /></Button>
+                        <Button size="icon" variant="ghost" className="h-9 w-9" onClick={() => handleDownload(act)} disabled={downloadingId === act.id} aria-label={`Télécharger ${act.title}`} title="Télécharger">
+                          {downloadingId === act.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                         </Button>
                       </>
                     )}
-
-                    {act.link && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => navigate(act.link!)}
-                        className="h-8 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
-                        title="Voir la fiche détaillée"
-                      >
-                        <span className="hidden md:inline">Voir</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </Button>
-                    )}
+                    {act.link && <Button size="sm" variant="outline" className="h-9" onClick={() => navigate(act.link!)}>Ouvrir</Button>}
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </ScrollArea>
       )}
 

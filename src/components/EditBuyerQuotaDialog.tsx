@@ -1,3 +1,4 @@
+import { afficherRmb } from "@/lib/rmbSuite";
 import { useState, useMemo, useEffect } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -467,7 +468,7 @@ export function EditBuyerQuotaDialog({
         {/* Synthèse du quota de l'acquéreur */}
         <div className="p-3.5 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent flex flex-wrap items-center justify-between gap-3 mt-3">
           <div className="space-y-0.5">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+            <span className="text-xs font-semibold text-muted-foreground">
               Quota global actuel
             </span>
             <div className="flex items-center gap-2">
@@ -482,7 +483,7 @@ export function EditBuyerQuotaDialog({
 
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span className="bg-background px-2.5 py-1 rounded-md border border-border font-medium">
-              🏷️ {acheteur.parcelles.length} parcelle{acheteur.parcelles.length > 1 ? "s" : ""} enregistrée{acheteur.parcelles.length > 1 ? "s" : ""}
+              {acheteur.parcelles.length} parcelle{acheteur.parcelles.length > 1 ? "s" : ""} enregistrée{acheteur.parcelles.length > 1 ? "s" : ""}
             </span>
             {acheteur.nombreHectares > 0 && (
               <span className="bg-background px-2.5 py-1 rounded-md border border-border font-medium">
@@ -553,23 +554,23 @@ export function EditBuyerQuotaDialog({
                             Parcelle {draft.numero || p.numero}
                           </span>
                           {draft.rmb_number && (
-                            <Badge variant="outline" className="text-[10px] font-mono">
-                              RMB {draft.rmb_number}
+                            <Badge variant="outline" className="text-xs font-mono">
+                              {afficherRmb(draft.rmb_number)}
                             </Badge>
                           )}
-                          <Badge className="bg-emerald-600 text-white text-[10px] font-semibold">
+                          <Badge className="bg-emerald-600 text-white text-xs font-semibold">
                             {calculatedQuotas} quota{calculatedQuotas > 1 ? "s" : ""} ({surfNum} m²)
                           </Badge>
                         </div>
 
                         {p.hectares?.name ? (
-                          <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
                             <MapPin className="w-3 h-3 text-primary" />
                             Dans l'hectare : <strong>{p.hectares.name}</strong>
                           </span>
                         ) : (
-                          <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                            🏷️ Parcelle seule (hors hectare)
+                          <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                            Parcelle seule (hors hectare)
                           </span>
                         )}
                       </div>
@@ -577,10 +578,10 @@ export function EditBuyerQuotaDialog({
                       {/* Presets rapides de quotas (1p = 600m2, 2p = 1200m2, etc.) */}
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-muted-foreground uppercase text-[10px] tracking-wider">
+                          <span className="font-semibold text-muted-foreground text-xs">
                             Ajuster le Quota (Parcelles de 600 m²)
                           </span>
-                          <span className="text-[11px] text-primary font-medium">
+                          <span className="text-xs text-primary font-medium">
                             Actuel : {calculatedQuotas} parcelle{calculatedQuotas > 1 ? "s" : ""}
                           </span>
                         </div>
@@ -814,7 +815,7 @@ export function EditBuyerQuotaDialog({
                           setNewParcelNumero(nextRmbProposal.nextFormatted);
                           setNewParcelRmb(nextRmbProposal.nextFormatted);
                         }}
-                        className="text-[10px] text-primary hover:underline font-semibold flex items-center gap-1"
+                        className="text-xs text-primary hover:underline font-semibold flex items-center gap-1"
                       >
                         <Sparkles className="w-2.5 h-2.5" />
                         <span>Suite {nextRmbProposal.nextFormatted}</span>
@@ -850,7 +851,7 @@ export function EditBuyerQuotaDialog({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <Label className="text-xs font-medium">Quota / Surface (m²) *</Label>
-                    <span className="text-[11px] text-primary font-semibold">
+                    <span className="text-xs text-primary font-semibold">
                       = {Math.max(1, Math.ceil((parseFloat(newParcelSurface) || 600) / 600))} quota(s)
                     </span>
                   </div>

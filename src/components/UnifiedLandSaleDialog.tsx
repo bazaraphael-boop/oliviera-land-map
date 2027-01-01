@@ -734,7 +734,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
         <form onSubmit={handleSubmit} className="space-y-5 pt-3">
           {/* ================= ÉTAPE 1 : CHOIX DU BIEN ================= */}
           <div className="space-y-3">
-            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-primary" />
               1. Type de terrain & Emplacement
             </Label>
@@ -762,7 +762,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                   <div className="font-bold text-xs sm:text-sm text-foreground">
                     Parcelle en Hectare
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5 leading-tight">
+                  <div className="text-xs text-muted-foreground mt-0.5 leading-tight">
                     Affectée à un hectare existant
                   </div>
                 </div>
@@ -790,7 +790,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                   <div className="font-bold text-xs sm:text-sm text-foreground">
                     Parcelle Seule
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5 leading-tight">
+                  <div className="text-xs text-muted-foreground mt-0.5 leading-tight">
                     Terrain autonome hors hectare
                   </div>
                 </div>
@@ -818,7 +818,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                   <div className="font-bold text-xs sm:text-sm text-foreground">
                     Hectare (Terrain)
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5 leading-tight">
+                  <div className="text-xs text-muted-foreground mt-0.5 leading-tight">
                     1 ha, 2 ha, 0.2 ha (2 000 m²), etc.
                   </div>
                 </div>
@@ -831,7 +831,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                 <Label className="text-xs font-semibold text-foreground flex items-center justify-between">
                   <span>Hectare d'accueil *</span>
                   {hectareId && (
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       Disponibilité :{" "}
                       <strong className="text-foreground">
                         {currentHectareOccupancy.remaining} places
@@ -849,7 +849,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                 />
                 <div className="p-2 rounded-lg bg-purple-500/10 border border-purple-500/20 text-xs text-purple-800 dark:text-purple-300 flex items-start gap-2">
                   <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
-                  <div className="text-[11px] leading-tight">
+                  <div className="text-xs leading-tight">
                     <span>Indexation sous-parcelle racine : </span>
                     <strong className="font-mono">{numero}</strong>
                     <span> — Rattachée à cet hectare racine, ne sera pas mélangée dans la liste principale.</span>
@@ -864,7 +864,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                   <Label className="text-xs font-semibold text-purple-900 dark:text-purple-300">
                     Quantité & Format d'hectare souhaité *
                   </Label>
-                  <span className="text-[11px] text-purple-700 dark:text-purple-300 font-mono font-bold">
+                  <span className="text-xs text-purple-700 dark:text-purple-300 font-mono font-bold">
                     {hectareQuantity} ha = {Number(surface || 0)} m²
                   </span>
                 </div>
@@ -917,7 +917,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                   </Button>
                 </div>
 
-                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 pt-0.5">
+                <div className="text-xs text-muted-foreground flex items-center gap-1.5 pt-0.5">
                   <Info className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                   <span>
                     Vous pouvez choisir un bouton rapide ou renseigner librement la quantité ou la surface en m².
@@ -965,7 +965,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                       setNumero(nextRmbProposal.nextFormatted);
                       setRmbNumber(nextRmbProposal.nextFormatted);
                     }}
-                    className="text-[10px] text-primary hover:underline font-semibold flex items-center gap-1"
+                    className="text-xs text-primary hover:underline font-semibold flex items-center gap-1"
                     title="Insérer le prochain numéro dans la suite logique"
                   >
                     <Sparkles className="w-2.5 h-2.5" />
@@ -991,7 +991,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                 <div>
                   <div className="flex items-center justify-between">
                     <Label className="text-xs font-medium">Quantité d'ha *</Label>
-                    <span className="text-[10px] text-muted-foreground">Ex: 1, 0.2, 2</span>
+                    <span className="text-xs text-muted-foreground">Ex: 1, 0.2, 2</span>
                   </div>
                   <Input
                     type="number"
@@ -1010,7 +1010,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-medium">Surface (m²) *</Label>
                   {itemType === "hectare" && (
-                    <span className="text-[10px] text-purple-700 dark:text-purple-300 font-medium">
+                    <span className="text-xs text-purple-700 dark:text-purple-300 font-medium">
                       Calcul auto
                     </span>
                   )}
@@ -1046,7 +1046,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                     <Info className="w-3.5 h-3.5 shrink-0" />
                     <span>Dossier RMB existant confirmé pour cet acquéreur</span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground pl-5">
+                  <p className="text-xs text-muted-foreground pl-5">
                     Le numéro <strong className="font-mono text-foreground">{rmbConflict.rmbNumber}</strong> correspond bien au dossier de{" "}
                     <strong className="text-foreground">{selectedExistingBuyer?.buyer_name}</strong>. Ce bien sera rattaché à son dossier existant.
                   </p>
@@ -1058,16 +1058,16 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                     <div className="flex-1">
                       <div className="font-bold text-destructive flex items-center justify-between">
                         <span>Numéro déjà existant (Doublon détecté)</span>
-                        <Badge variant="destructive" className="text-[10px] uppercase font-bold py-0 h-4">
+                        <Badge variant="destructive" className="text-xs font-bold py-0 h-4">
                           Déjà attribué
                         </Badge>
                       </div>
-                      <p className="text-foreground/90 mt-1 text-[11px] leading-relaxed">
+                      <p className="text-foreground/90 mt-1 text-xs leading-relaxed">
                         Le numéro <strong className="font-mono underline">{rmbConflict.rmbNumber || rmbConflict.nameOrNumero}</strong> est déjà utilisé par{" "}
                         <strong className="text-foreground">{rmbConflict.buyerName ? `l'acquéreur "${rmbConflict.buyerName}"` : `un terrain existant`}</strong> ({rmbConflict.type === "hectare" ? "Hectare" : "Parcelle"}).
                       </p>
                       <div className="mt-2.5 pt-2 border-t border-destructive/20 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           Prochain RMB disponible : <strong className="font-mono text-primary font-bold">{nextRmbProposal.nextFormatted}</strong>
                         </span>
                         <Button
@@ -1091,7 +1091,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
               )
             ) : matchingPrefixRmbList.length > 0 ? (
               <div className="p-2.5 bg-muted/60 border border-border rounded-lg text-xs space-y-1.5 animate-in fade-in">
-                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                <div className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-primary" />
                   <span>Numéros existants contenant cette saisie :</span>
                 </div>
@@ -1099,7 +1099,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                   {matchingPrefixRmbList.map((item, idx) => (
                     <span
                       key={idx}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-background border border-border text-foreground font-mono"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-background border border-border text-foreground font-mono"
                     >
                       <span className="font-semibold text-primary">{item.rmb}</span>
                       {item.owner && <span className="text-muted-foreground font-sans">({item.owner})</span>}
@@ -1108,7 +1108,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                 </div>
               </div>
             ) : (rmbNumber || numero) ? (
-              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 font-medium pl-1">
+              <div className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 font-medium pl-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Numéro disponible (aucun doublon détecté)</span>
               </div>
@@ -1117,7 +1117,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
 
           {/* ================= ÉTAPE 2 : ACQUÉREUR ================= */}
           <div className="space-y-3 pt-2 border-t border-border">
-            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
               <UserCheck className="w-3.5 h-3.5 text-primary" />
               2. Informations de l'acquéreur
             </Label>
@@ -1137,13 +1137,13 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                     variant="ghost"
                     size="sm"
                     onClick={handleDetachBuyer}
-                    className="h-6 text-[11px] text-muted-foreground hover:text-destructive"
+                    className="h-6 text-xs text-muted-foreground hover:text-destructive"
                   >
                     Changer / Détacher
                   </Button>
                 </div>
 
-                <div className="text-[11px] text-amber-700 dark:text-amber-300">
+                <div className="text-xs text-amber-700 dark:text-amber-300">
                   Cet acquéreur possède déjà{" "}
                   <strong>{selectedExistingBuyer.quotas} quota(s)</strong> (
                   {selectedExistingBuyer.totalSurface} m²) sur le dossier{" "}
@@ -1152,7 +1152,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
 
                 {/* Choix crucial : même RMB ou nouveau RMB */}
                 <div className="pt-1 border-t border-amber-500/20">
-                  <Label className="text-[11px] font-bold text-amber-900 dark:text-amber-200 block mb-1.5">
+                  <Label className="text-xs font-bold text-amber-900 dark:text-amber-200 block mb-1.5">
                     Comment affecter cette nouvelle acquisition ?
                   </Label>
                   <RadioGroup
@@ -1171,7 +1171,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                       <div className="font-semibold text-xs text-foreground">
                         📁 Même dossier (RMB existant)
                       </div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">
+                      <div className="text-xs text-muted-foreground mt-0.5">
                         Conserve {selectedExistingBuyer.primaryRmb || "le même numéro"} et cumule le quota (+
                         {Math.max(1, Math.ceil(Number(surface || 600) / 600))})
                       </div>
@@ -1188,7 +1188,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                       <div className="font-semibold text-xs text-foreground">
                         ✨ Nouveau dossier RMB distinct
                       </div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">
+                      <div className="text-xs text-muted-foreground mt-0.5">
                         Attribue un nouveau RMB ({nextRmbProposal.nextFormatted}) indépendant
                       </div>
                     </div>
@@ -1350,7 +1350,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
 
           {/* ================= ÉTAPE 3 : MODALITÉS DE VENTE ================= */}
           <div className="space-y-3 pt-2 border-t border-border">
-            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
               <DollarSign className="w-3.5 h-3.5 text-primary" />
               3. Modalités de vente
             </Label>
@@ -1374,7 +1374,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                 <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div className="text-xs space-y-0.5">
                   <div className="font-bold">Vente enregistrée en attente</div>
-                  <div className="text-[11px] text-amber-700 dark:text-amber-400">
+                  <div className="text-xs text-amber-700 dark:text-amber-400">
                     Les prix, acomptes et dates seront renseignés ultérieurement. Aucun montant n'est exigé à cette étape.
                   </div>
                 </div>

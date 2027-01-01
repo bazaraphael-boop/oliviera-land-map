@@ -50,17 +50,17 @@ const Login = () => {
 
 
   return (
-    <div className="min-h-screen bg-gradient-hero flex items-center justify-center p-4">
+    <div className="min-h-screen bg-primary flex items-center justify-center p-4">
       <div className="w-full max-w-md animate-fade-in">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-background shadow-elegant mb-4">
             <MapPin className="w-8 h-8 text-primary" />
           </div>
           <h1 className="text-3xl font-bold text-primary-foreground mb-2">
-            Concession MJO
+            Concession d'Oliveira
           </h1>
           <p className="text-primary-foreground/80">
-            Système de Gestion Cadastrale
+            Gestion foncière, Muanda
           </p>
         </div>
 
@@ -107,7 +107,7 @@ const Login = () => {
               </div>
             </div>
 
-            <Button type="submit" variant="hero" className="w-full" size="lg" disabled={isLoggingIn}>
+            <Button type="submit" className="w-full" size="lg" disabled={isLoggingIn}>
               {isLoggingIn ? "Connexion..." : "Se connecter"}
             </Button>
           </form>
@@ -123,17 +123,10 @@ const Login = () => {
 
           <div className="mt-6 pt-6 border-t border-border">
             <p className="text-sm text-muted-foreground text-center">
-              Besoin d'aide ?{" "}
-              <a href="#" className="text-primary font-medium hover:underline">
-                Contactez l'administration
-              </a>
+              Mot de passe oublié ? Demandez à l'administrateur.
             </p>
           </div>
         </Card>
-
-        <p className="text-center mt-6 text-sm text-primary-foreground/60">
-          Système sécurisé - Tous droits réservés © 2025
-        </p>
       </div>
     </div>
   );

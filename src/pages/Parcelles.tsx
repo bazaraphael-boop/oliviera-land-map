@@ -1116,7 +1116,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <DashboardSidebar />
 
       <div className="flex-1 p-4 sm:p-6 lg:p-8 min-w-0">
@@ -1308,7 +1308,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                       )}
                     </p>
                   </div>
-                  <span className={`shrink-0 inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full ${status.className}`}>
+                  <span className={`shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-2 py-0.5 rounded-full ${status.className}`}>
                     <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} aria-hidden="true" />
                     {status.label}
                   </span>
@@ -1524,7 +1524,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
             <form onSubmit={handleSubmit} className="space-y-5 pt-3">
               {/* Type d'affectation */}
               <div className="bg-muted/40 p-4 rounded-xl border border-border/40 space-y-3">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+                <Label className="text-xs font-bold text-muted-foreground block">
                   Affectation de la parcelle *
                 </Label>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1548,7 +1548,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                     <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                     <div>
                       <div className="text-xs font-semibold text-foreground">Parcelle seule (Liste principale)</div>
-                      <div className="text-[10px] text-muted-foreground">Autonome, hors hectare racine</div>
+                      <div className="text-xs text-muted-foreground">Autonome, hors hectare racine</div>
                     </div>
                   </button>
 
@@ -1577,7 +1577,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                     <MapPin className="w-4 h-4 text-primary shrink-0" />
                     <div>
                       <div className="text-xs font-semibold text-foreground">Sous-parcelle d'un Hectare</div>
-                      <div className="text-[10px] text-muted-foreground">Indexée ex: RMB 223/01</div>
+                      <div className="text-xs text-muted-foreground">Indexée ex: RMB 223/01</div>
                     </div>
                   </button>
                 </div>
@@ -1600,7 +1600,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                         ))}
                       </SelectContent>
                     </Select>
-                    <p className="text-[11px] text-purple-700 dark:text-purple-300 mt-1.5 flex items-center gap-1">
+                    <p className="text-xs text-purple-700 dark:text-purple-300 mt-1.5 flex items-center gap-1">
                       <Sparkles className="w-3 h-3" />
                       Numérotation automatique dérivée : <strong>{formData.rmb_number}</strong> (reste confinée dans cet hectare)
                     </p>
@@ -1628,7 +1628,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                       <button
                         type="button"
                         onClick={() => setFormData(prev => ({ ...prev, rmb_number: nextRmbProposal.nextFormatted }))}
-                        className="text-[10px] text-purple-600 hover:underline font-semibold"
+                        className="text-xs text-purple-600 hover:underline font-semibold"
                       >
                         Suite {nextRmbProposal.nextFormatted}
                       </button>
@@ -1735,7 +1735,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                 </div>
                 
                 <div>
-                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 block">
+                  <Label className="text-xs font-bold text-muted-foreground mb-2 block">
                     Rattachement de la parcelle
                   </Label>
                   <div className="grid grid-cols-2 gap-2 mb-3">
@@ -1751,7 +1751,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                       <Sparkles className="w-4 h-4 text-primary shrink-0" />
                       <div>
                         <div className="text-xs font-semibold">Parcelle seule</div>
-                        <div className="text-[10px] text-muted-foreground">Hors hectare</div>
+                        <div className="text-xs text-muted-foreground">Hors hectare</div>
                       </div>
                     </button>
 
@@ -1767,7 +1767,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                       <MapPin className="w-4 h-4 text-primary shrink-0" />
                       <div>
                         <div className="text-xs font-semibold">Affectée à un hectare</div>
-                        <div className="text-[10px] text-muted-foreground">Hectare existant</div>
+                        <div className="text-xs text-muted-foreground">Hectare existant</div>
                       </div>
                     </button>
                   </div>
@@ -1818,7 +1818,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                       <Clock className="w-4 h-4 shrink-0 text-amber-500 mt-0.5" />
                       <div>
                         <p className="font-semibold">Informations de vente à renseigner ultérieurement</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           Le montant et les modalités financières sont en attente.
                         </p>
                       </div>
@@ -1871,7 +1871,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                         onClick={() =>
                           setEditFormData({ ...editFormData, rmb_number: nextRmbProposal.nextFormatted })
                         }
-                        className="text-[10px] text-purple-700 dark:text-purple-300 hover:underline font-semibold flex items-center gap-1"
+                        className="text-xs text-purple-700 dark:text-purple-300 hover:underline font-semibold flex items-center gap-1"
                         title="Attribuer le numéro suivant dans la suite logique RMB"
                       >
                         <Sparkles className="w-2.5 h-2.5" />
@@ -2098,7 +2098,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
             </DialogHeader>
 
             <div className="space-y-2 pt-2">
-              <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <Label className="text-xs font-bold text-muted-foreground">
                 Hectare d'accueil *
               </Label>
               <HectareSelector
@@ -2161,7 +2161,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
 
               {/* Sélection des deux chemins */}
               <div className="space-y-2">
-                <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <Label className="text-xs font-bold text-muted-foreground">
                   Nouvelle affectation souhaitée *
                 </Label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2189,7 +2189,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                         Parcelle seule
                       </span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground leading-tight">
+                    <p className="text-xs text-muted-foreground leading-tight">
                       Détacher de tout hectare (autonome)
                     </p>
                   </button>
@@ -2218,7 +2218,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                         Affecter à un hectare
                       </span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground leading-tight">
+                    <p className="text-xs text-muted-foreground leading-tight">
                       Rattacher à un hectare existant
                     </p>
                   </button>

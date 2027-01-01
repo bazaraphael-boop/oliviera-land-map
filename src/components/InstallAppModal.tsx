@@ -57,18 +57,18 @@ export function InstallAppModal({ open, onOpenChange }: InstallAppModalProps) {
                 alt="Concession MJO"
                 className="w-16 h-16 rounded-2xl shadow-xl border border-white/20 bg-slate-900"
               />
-              <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-[10px] text-white font-bold ring-2 ring-slate-900">
+              <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-xs text-white font-bold ring-2 ring-slate-900">
                 ✓
               </span>
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-[10px] bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
+                <Badge variant="outline" className="text-xs bg-emerald-500/20 text-emerald-300 border-emerald-500/30">
                   <Sparkles className="w-3 h-3 mr-1 text-emerald-400" />
                   Application Bureau & Mobile
                 </Badge>
                 {isInstalled && (
-                  <Badge className="text-[10px] bg-emerald-500 text-white font-semibold">
+                  <Badge className="text-xs bg-emerald-500 text-white font-semibold">
                     Déjà installée
                   </Badge>
                 )}
@@ -128,7 +128,7 @@ export function InstallAppModal({ open, onOpenChange }: InstallAppModalProps) {
 
           {/* Guide d'installation pas-à-pas selon la plateforme */}
           <div className="space-y-4">
-            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+            <h3 className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
               {isIOS || isAndroid ? (
                 <Smartphone className="w-3.5 h-3.5 text-primary" />
               ) : (
@@ -236,16 +236,16 @@ export function InstallAppModal({ open, onOpenChange }: InstallAppModalProps) {
           {/* Avantages */}
           <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border text-center">
             <div className="p-2 rounded-lg bg-muted/20">
-              <span className="block text-[11px] font-bold text-foreground">⚡ 1 Clic</span>
-              <span className="text-[10px] text-muted-foreground">Accès instantané</span>
+              <span className="block text-xs font-bold text-foreground">⚡ 1 Clic</span>
+              <span className="text-xs text-muted-foreground">Accès instantané</span>
             </div>
             <div className="p-2 rounded-lg bg-muted/20">
-              <span className="block text-[11px] font-bold text-foreground">🖥️ Plein écran</span>
-              <span className="text-[10px] text-muted-foreground">Sans barre d'adresse</span>
+              <span className="block text-xs font-bold text-foreground">🖥️ Plein écran</span>
+              <span className="text-xs text-muted-foreground">Sans barre d'adresse</span>
             </div>
             <div className="p-2 rounded-lg bg-muted/20">
-              <span className="block text-[11px] font-bold text-foreground">🔒 Données sûres</span>
-              <span className="text-[10px] text-muted-foreground">Synchronisé temps réel</span>
+              <span className="block text-xs font-bold text-foreground">Données sûres</span>
+              <span className="text-xs text-muted-foreground">Synchronisé temps réel</span>
             </div>
           </div>
         </div>

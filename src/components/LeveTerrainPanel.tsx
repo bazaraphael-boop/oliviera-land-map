@@ -704,16 +704,16 @@ const LeveTerrainPanel = () => {
             </div>
             <div className="flex items-center gap-1.5">
               {navigator.onLine ? (
-                <Badge variant="outline" className="gap-1 border-green-500/40 text-green-600 dark:text-green-400 text-[10px] h-6">
+                <Badge variant="outline" className="gap-1 border-green-500/40 text-green-600 dark:text-green-400 text-xs h-6">
                   <Wifi className="w-3 h-3" /> En ligne
                 </Badge>
               ) : (
-                <Badge variant="outline" className="gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400 text-[10px] h-6">
+                <Badge variant="outline" className="gap-1 border-orange-500/40 text-orange-600 dark:text-orange-400 text-xs h-6">
                   <WifiOff className="w-3 h-3" /> Hors-ligne
                 </Badge>
               )}
               {pendingCount > 0 && (
-                <Badge variant="destructive" className="text-[10px] h-6">{pendingCount}</Badge>
+                <Badge variant="destructive" className="text-xs h-6">{pendingCount}</Badge>
               )}
             </div>
           </div>
@@ -796,12 +796,12 @@ const LeveTerrainPanel = () => {
                             {LETTERS[i] || i + 1}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-[11px] font-mono truncate leading-tight">
+                            <p className="text-xs font-mono truncate leading-tight">
                               {p.lat.toFixed(5)}, {p.lng.toFixed(5)}
                             </p>
                             <div className="flex items-center gap-1.5 mt-0.5">
                               <span className={`w-1.5 h-1.5 rounded-full ${dotClasses[tone]}`} />
-                              <span className="text-[10px] text-muted-foreground">±{acc.toFixed(1)}m</span>
+                              <span className="text-xs text-muted-foreground">±{acc.toFixed(1)}m</span>
                             </div>
                           </div>
                         </div>
@@ -826,7 +826,7 @@ const LeveTerrainPanel = () => {
                   </Button>
                   {isClosed && (
                     <div className="mt-2 rounded-lg bg-primary/10 border border-primary/20 p-3 text-center">
-                      <p className="text-[10.5px] text-muted-foreground uppercase tracking-wide">Surface mesurée</p>
+                      <p className="text-[10.5px] text-muted-foreground">Surface mesurée</p>
                       <p className="text-2xl font-bold text-primary leading-tight mt-0.5">
                         {surfaceM2.toFixed(2)} <span className="text-sm">m²</span>
                       </p>
@@ -941,14 +941,14 @@ const LeveTerrainPanel = () => {
         <div className="absolute top-3 left-1/2 -translate-x-1/2 flex items-center gap-1 bg-card/95 backdrop-blur-md border border-border/60 rounded-full p-1 shadow-md">
           <button
             onClick={() => setManualMode(false)}
-            className={`h-7 px-3 rounded-full text-[11px] font-semibold transition-colors ${!manualMode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            className={`h-7 px-3 rounded-full text-xs font-semibold transition-colors ${!manualMode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
           >
             <Crosshair className="w-3 h-3 inline mr-1" /> GPS
           </button>
           <button
             onClick={() => setManualMode(true)}
             disabled={isClosed}
-            className={`h-7 px-3 rounded-full text-[11px] font-semibold transition-colors disabled:opacity-40 ${manualMode ? "bg-indigo-600 text-white" : "text-muted-foreground hover:text-foreground"}`}
+            className={`h-7 px-3 rounded-full text-xs font-semibold transition-colors disabled:opacity-40 ${manualMode ? "bg-indigo-600 text-white" : "text-muted-foreground hover:text-foreground"}`}
           >
             ✏️ Dessin manuel
           </button>
@@ -977,7 +977,7 @@ const LeveTerrainPanel = () => {
 
         {/* Coords pill */}
         {currentPos && (
-          <div className="absolute top-3 right-3 rounded-full bg-card/90 backdrop-blur-md border border-border/60 px-3 py-1.5 text-[11px] font-mono shadow-sm flex items-center gap-1.5">
+          <div className="absolute top-3 right-3 rounded-full bg-card/90 backdrop-blur-md border border-border/60 px-3 py-1.5 text-xs font-mono shadow-sm flex items-center gap-1.5">
             <MapPin className="w-3 h-3 text-primary" />
             {currentPos.lat.toFixed(5)}, {currentPos.lng.toFixed(5)}
           </div>
@@ -1011,7 +1011,7 @@ const LeveTerrainPanel = () => {
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="w-5 h-5" />
-              ⚠️ Position invalide
+              Position invalide
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
@@ -1061,7 +1061,7 @@ const StepBadge = ({ n, label, active, done }: { n: number; label: string; activ
         : "bg-muted/40 border-border text-muted-foreground"
     }`}
   >
-    <span className="w-4 h-4 rounded-full bg-background/60 flex items-center justify-center text-[10px] font-bold">
+    <span className="w-4 h-4 rounded-full bg-background/60 flex items-center justify-center text-xs font-bold">
       {done ? "✓" : n}
     </span>
     <span className="text-[10.5px]">{label}</span>

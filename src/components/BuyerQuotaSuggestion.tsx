@@ -42,7 +42,7 @@ export const BuyerQuotaSuggestion: React.FC<BuyerQuotaSuggestionProps> = ({
             variant="ghost"
             size="sm"
             onClick={onDetachBuyer}
-            className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+            className="h-6 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
             title="Détacher et traiter comme un nouvel acheteur distinct"
           >
             <X className="w-3 h-3 mr-1" />
@@ -50,8 +50,8 @@ export const BuyerQuotaSuggestion: React.FC<BuyerQuotaSuggestionProps> = ({
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300 pl-6">
-          <Badge variant="outline" className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border-emerald-500/40 text-[10px] font-semibold">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-emerald-700 dark:text-emerald-300 pl-6">
+          <Badge variant="outline" className="bg-emerald-500/20 text-emerald-800 dark:text-emerald-200 border-emerald-500/40 text-xs font-semibold">
             Quota actuel : {selectedBuyer.quotas} → Nouveau : {totalNewQuotas} quotas ({selectedBuyer.totalSurface + itemSurface} m²)
           </Badge>
           {selectedBuyer.primaryRmb && (
@@ -78,7 +78,7 @@ export const BuyerQuotaSuggestion: React.FC<BuyerQuotaSuggestionProps> = ({
               : `${matches.length} acquéreurs similaires détectés`}
           </span>
         </div>
-        <span className="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
+        <span className="text-xs text-amber-700 dark:text-amber-400 font-medium">
           Suggestion de cumul
         </span>
       </div>
@@ -100,13 +100,13 @@ export const BuyerQuotaSuggestion: React.FC<BuyerQuotaSuggestionProps> = ({
                     </span>
                     <Badge
                       variant="outline"
-                      className="text-[10px] bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 font-semibold"
+                      className="text-xs bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 font-semibold"
                     >
                       {buyer.quotas} quota{buyer.quotas > 1 ? "s" : ""} déjà acquis ({buyer.totalSurface} m²)
                     </Badge>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground mt-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground mt-1">
                     {buyer.primaryRmb && (
                       <span className="flex items-center gap-1 font-mono text-purple-700 dark:text-purple-300 font-medium">
                         <FolderOpen className="w-3 h-3 text-purple-600" />

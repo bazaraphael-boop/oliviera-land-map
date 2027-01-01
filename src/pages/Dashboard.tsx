@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { getCurrentUser, clearOfflineData } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { DollarSign, TrendingUp, BarChart2, Calendar, Bell, Search, LogOut, Download, AlertTriangle, FileText, Upload, Sparkles, MapPin, PlusCircle, Layers, Grid, PieChart as PieChartIcon } from "lucide-react";
+import { Download, PlusCircle } from "lucide-react";
 import { toast } from "sonner";
+import PageHeader from "@/components/PageHeader";
+import { Chiffres } from "@/components/Chiffres";
 import DashboardSidebar from "@/components/DashboardSidebar";
-import StatsCard from "@/components/StatsCard";
 import { jsPDF } from "jspdf";
 import headerImage from "@/assets/en_tete_concession_manuel.jpg";
-import landManagementGradient from "@/assets/land_management_gradient.webp";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { UnifiedLandSaleDialog } from "@/components/UnifiedLandSaleDialog";
 import { RecentActivityFeed } from "@/components/RecentActivityFeed";
 
@@ -482,22 +480,6 @@ const Dashboard = () => {
     }
   };
 
-
-
-
-
-  const handleLogout = async () => {
-    try {
-      await supabase.auth.signOut();
-      clearOfflineData();
-      toast.success("Déconnexion réussie");
-      navigate("/");
-    } catch (error) {
-      console.error("Erreur de déconnexion:", error);
-      toast.error("Erreur lors de la déconnexion");
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -509,400 +491,113 @@ const Dashboard = () => {
     );
   }
 
+  const ha = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  const part = (n: number) => `${stats.totalHectaresConcession > 0 ? Math.min(100, (n / stats.totalHectaresConcession) * 100) : 0}%`;
+
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
       <DashboardSidebar />
 
-      {/* Main Content */}
-      <div className="flex-1 flex flex-col">
-        {/* Top Bar */}
-        <header className="bg-card border-b border-border px-4 sm:px-8 py-3 sm:py-4">
-          <div className="flex items-center justify-between gap-2">
-            {/* Search - hidden on small mobile */}
-            <div className="hidden sm:block flex-1 max-w-xl">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Rechercher hectares, parcelles..."
-                  className="pl-10 bg-background"
-                />
-              </div>
-            </div>
+      <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+        <PageHeader
+          title={`Bonjour ${profile?.full_name || ""}`.trim()}
+          description="L'état de la concession et les dernières opérations."
+          actions={
+            <>
+              <Button variant="outline" onClick={handleExportReport}><Download className="h-4 w-4" />Exporter en PDF</Button>
+              <Button onClick={() => setShowUnifiedSaleDialog(true)}><PlusCircle className="h-4 w-4" />Enregistrer une vente</Button>
+            </>
+          }
+        />
 
-            {/* Mobile: show name */}
-            <div className="sm:hidden flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0">
-                <span className="text-primary-foreground font-semibold text-sm">
-                  {profile?.full_name?.charAt(0) || "A"}
-                </span>
-              </div>
-              <p className="text-sm font-medium text-foreground truncate">
-                {profile?.full_name || "Admin"}
-              </p>
-            </div>
-
-            {/* User Profile */}
-            <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-              <Button variant="ghost" size="icon" className="relative h-8 w-8 sm:h-10 sm:w-10">
-                <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-destructive rounded-full"></span>
-              </Button>
-
-              <div className="hidden sm:flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center">
-                  <span className="text-primary-foreground font-semibold">
-                    {profile?.full_name?.charAt(0) || "A"}
-                  </span>
-                </div>
+        {/* La concession entière, à l'échelle : ce qui est vendu et ce qui reste */}
+        <section aria-label="Occupation de la concession" className="mb-5 rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+            <p className="text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">
+              {ha(stats.remainingHectares)} ha <span className="text-lg font-normal text-muted-foreground sm:text-xl">encore disponibles</span>
+            </p>
+            <p className="text-muted-foreground">sur {ha(stats.totalHectaresConcession)} ha de concession</p>
+          </div>
+          <div className="mt-5 flex h-4 gap-0.5 overflow-hidden rounded-full bg-muted" role="img"
+            aria-label={`${ha(stats.rateEpuisement)} % de la concession est vendu`}>
+            <div className="bg-primary" style={{ width: part(stats.directSoldHectares) }} />
+            <div className="bg-secondary" style={{ width: part(stats.parcellesSoldInHectares) }} />
+          </div>
+          <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
+            {[
+              { couleur: "bg-primary", nom: "Vendu en hectares", valeur: `${ha(stats.directSoldHectares)} ha`, detail: `${stats.directSoldHectaresCount} vente${stats.directSoldHectaresCount > 1 ? "s" : ""}` },
+              { couleur: "bg-secondary", nom: "Vendu en parcelles", valeur: `${ha(stats.parcellesSoldInHectares)} ha`, detail: `${stats.soldParcellesCount} parcelles, à raison de 15 par hectare` },
+              { couleur: "bg-muted-foreground/30", nom: "Disponible", valeur: `${ha(stats.remainingHectares)} ha`, detail: `soit environ ${stats.remainingParcelles.toLocaleString("fr-FR")} parcelles` },
+            ].map((l) => (
+              <div key={l.nom} className="flex gap-2.5">
+                <span aria-hidden className={`mt-1 h-3 w-3 shrink-0 rounded-sm ${l.couleur}`} />
                 <div>
-                  <p className="text-sm font-medium text-foreground">
-                    {profile?.full_name || "Admin Principal"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">Admin</p>
+                  <dt className="text-muted-foreground">{l.nom}</dt>
+                  <dd><span className="text-base font-semibold tabular-nums text-foreground">{l.valeur}</span><span className="block text-muted-foreground">{l.detail}</span></dd>
                 </div>
               </div>
+            ))}
+          </dl>
+        </section>
 
-              <Button variant="ghost" size="icon" onClick={handleLogout} className="h-8 w-8 sm:h-10 sm:w-10">
-                <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
-              </Button>
+        <Chiffres className="mb-5" chiffres={[
+          ...(canViewRevenue ? [{ titre: "Revenus", valeur: `${Math.round(stats.totalRevenue).toLocaleString("fr-FR")} USD` }] : []),
+          { titre: "Ventes enregistrées", valeur: stats.soldParcelles.toLocaleString("fr-FR") },
+          { titre: "Prix moyen par parcelle", valeur: `${Math.round(stats.averagePrice).toLocaleString("fr-FR")} USD` },
+          { titre: "Part vendue", valeur: `${ha(stats.rateEpuisement)} %` },
+        ]} />
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <section className="min-w-0 rounded-xl border border-border bg-card p-5">
+            <h2 className="font-semibold text-foreground">Ventes par mois</h2>
+            <p className="mb-4 text-sm text-muted-foreground">Cliquez sur un mois pour télécharger son rapport.</p>
+            <div className="h-64">
+              {monthlyData.length === 0 ? (
+                <p className="flex h-full items-center justify-center text-sm text-muted-foreground">Le graphique apparaîtra après la première vente datée.</p>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlyData} margin={{ left: -16 }} style={{ cursor: "pointer" }} onClick={(data) => {
+                    if (data && data.activePayload && data.activePayload[0]) exportMonthlyPDF(data.activePayload[0].payload.sortKey);
+                  }}>
+                    <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip
+                      cursor={{ fill: "hsl(var(--muted))" }}
+                      contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px" }}
+                      formatter={(value: number, name: string) => name === "revenus" ? [`${value.toLocaleString("fr-FR")} USD`, "Revenus"] : [value, "Ventes"]}
+                    />
+                    <Bar dataKey="ventes" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={56} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
-          </div>
-        </header>
+          </section>
 
-        {/* Dashboard Content */}
-        <main className="flex-1 p-4 sm:p-8 overflow-auto">
-          {/* Welcome Banner Card */}
-          <Card className="relative overflow-hidden mb-6 sm:mb-8 bg-gradient-to-r from-emerald-950 via-slate-900 to-indigo-950 text-white p-6 sm:p-8 rounded-xl border border-white/10 shadow-lg">
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="max-w-xl space-y-3">
-                <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 via-teal-200 to-indigo-200 bg-clip-text text-transparent">
-                  Bienvenue, {profile?.full_name || "Administrateur"} !
-                </h1>
-                <p className="text-xs sm:text-sm text-emerald-100/80 leading-relaxed">
-                  Gérez vos parcelles, suivez les transactions foncières en temps réel, et administrez vos hectares de manière simple et sécurisée.
-                </p>
-                <div className="flex flex-wrap items-center gap-2.5 pt-2">
-                  <Button 
-                    onClick={() => setShowUnifiedSaleDialog(true)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm px-4 py-2 flex items-center gap-2 shadow-lg shadow-emerald-950/40 rounded-lg transition-all"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    Enregistrer une Vente / Acquéreur
-                  </Button>
-                  <Button 
-                    variant="outline"
-                    onClick={() => navigate("/acheteurs")}
-                    className="bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs sm:text-sm font-semibold flex items-center gap-1.5"
-                  >
-                    Consulter les Acquéreurs
-                  </Button>
-                </div>
-              </div>
-              <div className="hidden md:block w-48 lg:w-64 h-32 lg:h-40 shrink-0 relative rounded-lg overflow-hidden border border-white/20 shadow-inner">
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 to-transparent z-10"></div>
-                <img 
-                  src={landManagementGradient} 
-                  alt="Gestion des terres" 
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover transform hover:scale-105 transition-transform duration-500"
-                />
-              </div>
-            </div>
-          </Card>
-
-          {/* Section Quota Foncier & Épuisement Réel (Règle 1 ha = 15 parcelles) */}
-          <Card className="mb-6 p-5 sm:p-6 bg-card border-border/80 shadow-sm relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-            
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-border/60">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary uppercase tracking-wider flex items-center gap-1.5">
-                    <Layers className="w-3 h-3" />
-                    Règle Cadastrale : 1 Hectare = 15 Parcelles
-                  </span>
-                  <span className="text-xs text-muted-foreground hidden sm:inline">•</span>
-                  <span className="text-xs text-muted-foreground hidden sm:inline">Calcul consolidé d'épuisement foncier</span>
-                </div>
-                <h3 className="text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
-                  Synthèse d'Épuisement Foncier Réel
-                </h3>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="text-left lg:text-right">
-                  <div className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
-                    {stats.totalHectaresEpuises.toFixed(2)} <span className="text-sm font-semibold text-muted-foreground">ha épuisés</span>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    sur <span className="font-semibold text-foreground">{stats.totalHectaresConcession.toFixed(2)} ha</span> de concession ({stats.rateEpuisement.toFixed(1)}%)
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Barre de progression globale */}
-            <div className="mt-4 space-y-1.5">
-              <div className="flex justify-between text-xs font-medium">
-                <span className="text-muted-foreground flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Progression de consommation du foncier
-                </span>
-                <span className="text-foreground font-semibold">
-                  {stats.rateEpuisement.toFixed(1)}% Consommé
-                </span>
-              </div>
-              <div className="h-3 w-full bg-muted/60 rounded-full overflow-hidden p-0.5 border border-border/40">
-                <div 
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-primary transition-all duration-700"
-                  style={{ width: `${Math.min(100, Math.max(stats.rateEpuisement, 1))}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Grille des 4 indicateurs détaillés */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-5">
-              {/* 1. Hectares directs */}
-              <div className="p-3.5 rounded-xl bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
-                <div className="flex items-center justify-between text-muted-foreground mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider">Hectares Directs</span>
-                  <div className="p-1 rounded-md bg-emerald-500/10 text-emerald-600">
-                    <Layers className="w-3.5 h-3.5" />
-                  </div>
-                </div>
-                <div className="text-lg sm:text-xl font-bold text-foreground">
-                  {stats.directSoldHectares.toFixed(2)} <span className="text-xs font-medium text-muted-foreground">ha</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                  {stats.directSoldHectaresCount} vente(s) • ~{(stats.directSoldHectares * 15).toFixed(1)} p. équiv.
-                </p>
-              </div>
-
-              {/* 2. Parcelles vendues */}
-              <div className="p-3.5 rounded-xl bg-muted/30 border border-border/50 hover:bg-muted/50 transition-colors">
-                <div className="flex items-center justify-between text-muted-foreground mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider">Parcelles Vendues</span>
-                  <div className="p-1 rounded-md bg-indigo-500/10 text-indigo-600">
-                    <Grid className="w-3.5 h-3.5" />
-                  </div>
-                </div>
-                <div className="text-lg sm:text-xl font-bold text-foreground">
-                  {stats.soldParcellesCount} <span className="text-xs font-medium text-muted-foreground">parcelles</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                  Soit {stats.parcellesSoldInHectares.toFixed(2)} ha convertis (÷ 15)
-                </p>
-              </div>
-
-              {/* 3. Total Quotas Épuisés */}
-              <div className="p-3.5 rounded-xl bg-primary/5 border border-primary/20 hover:bg-primary/10 transition-colors">
-                <div className="flex items-center justify-between text-primary mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider">Total Quota Consommé</span>
-                  <div className="p-1 rounded-md bg-primary/10 text-primary">
-                    <TrendingUp className="w-3.5 h-3.5" />
-                  </div>
-                </div>
-                <div className="text-lg sm:text-xl font-bold text-primary">
-                  {stats.totalQuotasEpuisesParcelles} <span className="text-xs font-medium text-primary/80">p. cumulées</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                  {stats.totalHectaresEpuises.toFixed(2)} ha réels ({stats.rateEpuisement.toFixed(1)}%)
-                </p>
-              </div>
-
-              {/* 4. Terres restantes */}
-              <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20 hover:bg-emerald-500/10 transition-colors">
-                <div className="flex items-center justify-between text-emerald-600 mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider">Terres Restantes</span>
-                  <div className="p-1 rounded-md bg-emerald-500/10 text-emerald-600">
-                    <PieChartIcon className="w-3.5 h-3.5" />
-                  </div>
-                </div>
-                <div className="text-lg sm:text-xl font-bold text-emerald-700 dark:text-emerald-400">
-                  {stats.remainingHectares.toFixed(2)} <span className="text-xs font-medium text-muted-foreground">ha disp.</span>
-                </div>
-                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                  Soit ~{stats.remainingParcelles} parcelles disponibles
-                </p>
-              </div>
-            </div>
-          </Card>
-
-          {/* Page Header / Subtitle */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-            <div>
-              <h2 className="text-lg sm:text-2xl font-bold text-foreground mb-1">
-                Statistiques de Performance
-              </h2>
-              <p className="text-muted-foreground text-xs sm:text-sm">
-                Performances et synthèse financière de vos concessions
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 sm:gap-3">
-              <select className="px-3 py-2 rounded-lg border border-border bg-background text-xs sm:text-sm flex-1 sm:flex-none">
-                <option>Ce mois</option>
-                <option>Ce trimestre</option>
-                <option>Cette année</option>
-              </select>
-              <Button className="bg-primary hover:bg-primary/90 text-xs sm:text-sm px-3 sm:px-4" onClick={handleExportReport}>
-                <Download className="w-4 h-4 sm:mr-2" />
-                <span className="hidden sm:inline">Exporter PDF</span>
-              </Button>
-            </div>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-6 sm:mb-8">
-            {canViewRevenue && (
-              <StatsCard
-                title="Revenus Total"
-                value={`${stats.totalRevenue.toFixed(0)} USD`}
-                subtitle={`${stats.soldParcelles} ventes enregistrées`}
-                icon={DollarSign}
-                colorClass="bg-[hsl(160,84%,39%)]"
-              />
+          <section className="min-w-0 rounded-xl border border-border bg-card p-5">
+            <h2 className="font-semibold text-foreground">Hectares qui rapportent le plus</h2>
+            <p className="mb-4 text-sm text-muted-foreground">Les cinq premiers, par revenus.</p>
+            {hectareStats.length === 0 ? (
+              <p className="flex h-64 items-center justify-center text-sm text-muted-foreground">Aucune vente sur un hectare pour le moment.</p>
+            ) : (
+              <ul className="space-y-4">
+                {hectareStats.slice(0, 5).map((h) => (
+                  <li key={h.id}>
+                    <div className="mb-1.5 flex justify-between gap-4 text-sm">
+                      <span className="min-w-0 truncate font-medium">{h.name}</span>
+                      <span className="shrink-0 tabular-nums">{h.revenue.toLocaleString("fr-FR")} USD</span>
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${(h.revenue / Math.max(1, ...hectareStats.map((x) => x.revenue))) * 100}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-            <StatsCard
-              title="Taux d'Épuisement"
-              value={`${stats.rateEpuisement.toFixed(1)}%`}
-              subtitle={`${stats.totalHectaresEpuises.toFixed(2)} ha / ${stats.totalHectaresConcession.toFixed(2)} ha`}
-              icon={TrendingUp}
-              colorClass="bg-[hsl(217,91%,60%)]"
-            />
-            <StatsCard
-              title="Prix Moyen"
-              value={`${stats.averagePrice.toFixed(0)} USD`}
-              subtitle="par parcelle"
-              icon={BarChart2}
-              colorClass="bg-[hsl(24,95%,53%)]"
-            />
-            <StatsCard
-              title="Terres Restantes"
-              value={`${stats.remainingHectares.toFixed(2)} ha`}
-              subtitle={`~${stats.remainingParcelles} parcelles disponibles`}
-              icon={Calendar}
-              colorClass="bg-[hsl(271,91%,65%)]"
-            />
-          </div>
+          </section>
+        </div>
 
-          {/* Charts Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-            {/* Évolution des Ventes */}
-            <Card className="p-4 sm:p-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-4">
-                <h3 className="text-sm sm:text-lg font-semibold text-foreground">
-                  Évolution des Ventes
-                </h3>
-                <span className="text-[10px] sm:text-xs text-muted-foreground flex items-center gap-1">
-                  <Download className="w-3 h-3" /> Cliquez pour télécharger
-                </span>
-              </div>
-              <div className="h-48 sm:h-64">
-                {monthlyData.length === 0 ? (
-                  <div className="h-full flex items-center justify-center text-muted-foreground">
-                    <div className="text-center">
-                      <BarChart2 className="w-12 h-12 mx-auto mb-3 text-muted-foreground/50" />
-                      <p className="text-sm">Aucune vente enregistrée</p>
-                      <p className="text-xs mt-1">Les données apparaîtront après les premières ventes</p>
-                    </div>
-                  </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={monthlyData} onClick={(data) => {
-                      if (data && data.activePayload && data.activePayload[0]) {
-                        exportMonthlyPDF(data.activePayload[0].payload.sortKey);
-                      }
-                    }} style={{ cursor: 'pointer' }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis 
-                        dataKey="month" 
-                        stroke="hsl(var(--muted-foreground))"
-                        fontSize={12}
-                      />
-                      <YAxis 
-                        stroke="hsl(var(--muted-foreground))"
-                        fontSize={12}
-                      />
-                      <Tooltip 
-                        contentStyle={{ 
-                          backgroundColor: "hsl(var(--card))",
-                          border: "1px solid hsl(var(--border))",
-                          borderRadius: "8px"
-                        }}
-                        formatter={(value: number, name: string) => {
-                          if (name === "revenus") return [`${value.toLocaleString()} USD`, "Revenus"];
-                          return [value, "Ventes"];
-                        }}
-                      />
-                      <Bar dataKey="ventes" fill="hsl(217, 91%, 60%)" radius={[8, 8, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
-            </Card>
-
-            {/* Performance par Hectare */}
-            <Card className="p-4 sm:p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm sm:text-lg font-semibold text-foreground">
-                  Performance par Hectare
-                </h3>
-                <span className="text-[10px] sm:text-xs text-muted-foreground">Top 5</span>
-              </div>
-              <div className="space-y-3">
-                {hectareStats.length === 0 ? (
-                  <div className="h-48 flex items-center justify-center text-muted-foreground">
-                    <div className="text-center">
-                      <BarChart2 className="w-12 h-12 mx-auto mb-3 text-muted-foreground/50" />
-                      <p className="text-sm">Aucune donnée disponible</p>
-                    </div>
-                  </div>
-                ) : (
-                  (() => {
-                    const top5 = hectareStats.slice(0, 5);
-                    const maxRevenue = Math.max(...top5.map(h => h.revenue));
-                    const colors = [
-                      "bg-[hsl(217,91%,60%)]",
-                      "bg-[hsl(160,84%,39%)]",
-                      "bg-[hsl(24,95%,53%)]",
-                      "bg-[hsl(271,91%,65%)]",
-                      "bg-[hsl(210,40%,50%)]",
-                    ];
-                    return top5.map((hectare, index) => {
-                      const pct = maxRevenue > 0 ? (hectare.revenue / maxRevenue) * 100 : 0;
-                      return (
-                        <div key={hectare.id} className="space-y-1">
-                          <div className="flex items-center justify-between text-xs sm:text-sm">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${colors[index % 5]}`} />
-                              <span className="font-medium text-foreground truncate">{hectare.name}</span>
-                            </div>
-                            <div className="flex items-center gap-2 sm:gap-4 shrink-0 ml-2">
-                              <span className="font-semibold text-foreground">{hectare.revenue.toLocaleString()} USD</span>
-                              <span className="text-muted-foreground text-[10px] sm:text-xs w-10 text-right">{hectare.salesRate.toFixed(0)}%</span>
-                            </div>
-                          </div>
-                          <div className="h-1.5 sm:h-2 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${colors[index % 5]} transition-all duration-500`}
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-                      );
-                    });
-                  })()
-                )}
-              </div>
-            </Card>
-          </div>
-
-          {/* Section Activités Récentes en Direct */}
-          <div className="mt-6 sm:mt-8">
-            <RecentActivityFeed />
-          </div>
-        </main>
+        <div className="mt-5"><RecentActivityFeed /></div>
 
         {/* Guichet unique d'enregistrement de vente / terrain */}
         <UnifiedLandSaleDialog
@@ -913,7 +608,7 @@ const Dashboard = () => {
             loadStats();
           }}
         />
-      </div>
+      </main>
     </div>
   );
 };
