@@ -51,7 +51,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { construireSuite, memeRmb, type EntreeRmb } from "@/lib/suiteRmb";
-import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { estGratuit, Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
 import { BuyerQuotaSuggestion } from "@/components/BuyerQuotaSuggestion";
 import { Chiffres } from "@/components/Chiffres";
@@ -1691,7 +1691,7 @@ const Rapports = () => {
       titre: "Paiement",
       tri: (v) => (v.sale_type === "onereux" ? "Gratuit" : estARenseigner(v) ? "À renseigner" : resteDu(v) > 0 ? "Reste à payer" : "Payé"),
       rendu: (v) =>
-        v.sale_type === "onereux" ? <Etat couleur="gris">Gratuit</Etat>
+        v.sale_type === "onereux" ? <Etat couleur="violet">Gratuit</Etat>
           : estARenseigner(v) ? <Etat couleur="orange">À renseigner</Etat>
           : resteDu(v) > 0 ? <Etat couleur="rouge">Reste à payer</Etat>
           : <Etat couleur="vert">Payé</Etat>,
@@ -2134,6 +2134,7 @@ const Rapports = () => {
               cle={(v) => v.id}
               unite={["vente", "ventes"]}
               alerte={(v) => Boolean(v.rmb_number && duplicatesOf(v.rmb_number))}
+              gratuit={(t) => estGratuit(t)}
               vide={activeTab === "parcelles" ? "Aucune parcelle vendue pour ces critères." : "Aucun hectare vendu pour ces critères."}
               filtre={`${selectedMonth}${selectedSaleType}`}
             />

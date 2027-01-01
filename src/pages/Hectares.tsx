@@ -14,8 +14,10 @@ import {
   ChevronDown, ChevronUp, UserCheck
 } from "lucide-react";
 import { toast } from "sonner";
-import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { estGratuit, Etat, Gratuit, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { Jauge } from "@/components/Chiffres";
+import { PaymentHistory } from "@/components/PaymentHistory";
+import { estEchelonnee } from "@/lib/versements";
 import { MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -1134,6 +1136,7 @@ const Hectares = () => {
           unite={["hectare", "hectares"]}
           filtre={searchTerm}
           onLigne={handleOpenParcelles}
+          gratuit={(t) => estGratuit(t)}
           vide={searchTerm ? "Aucun hectare ne correspond à votre recherche." : "Aucun hectare pour le moment."}
           colonnes={[
             {
@@ -1165,7 +1168,7 @@ const Hectares = () => {
             },
             {
               titre: "Prix (USD)", nombre: true, tri: (h) => Number(h.prix) || null,
-              rendu: (h) => h.sale_type === "onereux" ? <span className="text-muted-foreground">Gratuit</span>
+              rendu: (h) => estGratuit(h) ? <Gratuit />
                 : Number(h.prix) > 0 ? montant(h.prix)
                 : h.status === "vendu" ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span> : <Rien />,
             },
@@ -1207,8 +1210,8 @@ const Hectares = () => {
           itemId={selectedHectare.id}
           itemType="hectare"
           itemName={selectedHectare.name}
-          totalPrice={selectedHectare.prix}
-          remainingAmount={selectedHectare.remaining_amount}
+          totalPrice={Number((hectares.find((h) => h.id === selectedHectare.id) ?? selectedHectare).prix)}
+          remainingAmount={Number((hectares.find((h) => h.id === selectedHectare.id) ?? selectedHectare).remaining_amount)}
           buyerName={selectedHectare.buyer_name || undefined}
           rmbNumber={selectedHectare.rmb_number || undefined}
           onPaymentComplete={() => {
@@ -1223,6 +1226,8 @@ const Hectares = () => {
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-card p-4 sm:p-6">
           {(() => {
             const duplicateRMBs = getDuplicateRMBs();
+            // Version à jour de l'hectare : ses montants changent après chaque versement.
+            const hectareOuvert = hectares.find((h) => h.id === selectedHectare?.id) ?? selectedHectare;
             const capacity = hectareCapacity(selectedHectare);
             const soldCount = parcelles.filter(p => p.status === 'vendu').length;
             const availableCount = Math.max(0, capacity - soldCount);
@@ -1293,7 +1298,18 @@ const Hectares = () => {
                   </div>
                 </DialogHeader>
 
-                <div className="py-4 space-y-4">
+                <div className="py-4 space-y-5">
+                  {hectareOuvert && hectareOuvert.status === "vendu" && !estGratuit(hectareOuvert) && Number(hectareOuvert.prix) > 0 && (
+                    <PaymentHistory
+                      hectareIds={[hectareOuvert.id]}
+                      titre={`Versements de ${hectareOuvert.buyer_name || hectareOuvert.name}`}
+                      masquerSiVide={!estEchelonnee(hectareOuvert)}
+                      vente={{
+                        type: "hectare", id: hectareOuvert.id, prix: Number(hectareOuvert.prix), paye: Number(hectareOuvert.amount_paid || 0),
+                        reste: resteHectare(hectareOuvert), onAjouter: () => handleAddPayment(hectareOuvert),
+                      }}
+                    />
+                  )}
                   {/* Alerte compacte pour les RMB dupliqués */}
                   {duplicateRMBs.length > 0 && (
                     <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-2.5 sm:p-3 flex items-center justify-between gap-2.5">
@@ -1450,7 +1466,9 @@ const Hectares = () => {
                             onClick={() => handleParcelleClick(parcelle.numero)}
                             className={`
                               p-3 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between gap-2 shadow-xs hover:shadow-md hover:scale-[1.01] min-h-[110px] sm:min-h-[120px]
-                              ${isVendu 
+                              ${estGratuit(parcelle)
+                                ? 'bg-violet-100/70 border-violet-300 dark:bg-violet-500/15 dark:border-violet-500/40 text-foreground'
+                                : isVendu 
                                 ? 'bg-rose-500/10 border-rose-300 dark:border-rose-900/40 text-foreground' 
                                 : 'bg-emerald-500/10 border-emerald-300 dark:border-emerald-900/40 text-foreground'}
                               ${hasDuplicateRMB ? 'ring-2 ring-red-600 ring-offset-1' : ''}
@@ -1464,12 +1482,14 @@ const Hectares = () => {
                               <Badge
                                 variant="outline"
                                 className={`text-xs px-1.5 py-0 font-semibold ${
-                                  isVendu 
+                                  estGratuit(parcelle)
+                                    ? 'bg-violet-500/20 text-violet-800 dark:text-violet-300 border-violet-500/30'
+                                    : isVendu 
                                     ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/30' 
                                     : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
                                 }`}
                               >
-                                {isVendu ? 'Vendue' : 'Libre'}
+                                {estGratuit(parcelle) ? 'Gratuite' : isVendu ? 'Vendue' : 'Libre'}
                               </Badge>
                             </div>
 
@@ -1532,19 +1552,20 @@ const Hectares = () => {
                           rendu: (p) => !p.rmb_number ? <Rien /> : duplicateRMBs.includes(p.rmb_number)
                             ? <Etat couleur="rouge">{p.rmb_number}, utilisé plusieurs fois</Etat> : p.rmb_number,
                         },
-                        { titre: "État", tri: (p) => p.status, rendu: (p) => p.status === "vendu" ? <Etat couleur="bleu">Vendue</Etat> : <Etat couleur="vert">Disponible</Etat> },
+                        { titre: "État", tri: (p) => p.status, rendu: (p) => estGratuit(p) ? <Etat couleur="violet">Gratuite</Etat> : p.status === "vendu" ? <Etat couleur="bleu">Vendue</Etat> : <Etat couleur="vert">Disponible</Etat> },
                         { titre: "Action", action: true, rendu: (p) => <Button variant="outline" size="sm" className="h-9" onClick={() => handleParcelleClick(p.numero)}>Ouvrir</Button> },
                       ] as Colonne<any>[]}
                       lignes={displayedParcelles}
                       cle={(p) => p.id}
                       unite={["parcelle", "parcelles"]}
                       onLigne={(p) => handleParcelleClick(p.numero)}
-                      vide="Aucune parcelle dans cette liste."
+                      gratuit={(t) => estGratuit(t)}
+                      vide={parcelles.length === 0 ? "Cet hectare n'est pas découpé en parcelles." : "Aucune parcelle dans cette liste."}
                       filtre={parcelleFilter}
                     />
                   )}
 
-                  {displayedParcelles.length === 0 && (
+                  {parcelleViewMode === "grid" && displayedParcelles.length === 0 && (
                     <div className="text-center py-8 text-muted-foreground text-xs">
                       Aucune parcelle ne correspond à ce filtre
                     </div>
@@ -1700,19 +1721,15 @@ const Hectares = () => {
                     </div>
                   )}
 
-                  {selectedParcelle?.payment_type === 'partiel' && (
-                    <div className="flex items-start gap-3 p-3 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
-                      <CreditCard className="w-5 h-5 text-yellow-600 mt-0.5" />
-                      <div className="flex-1">
-                        <div className="text-xs text-muted-foreground">Paiement partiel</div>
-                        <div className="font-semibold text-yellow-700">
-                          Payé: {selectedParcelle?.amount_paid?.toLocaleString('fr-FR')} USD
-                        </div>
-                        <div className="text-sm text-muted-foreground">
-                          Reste: {selectedParcelle?.remaining_amount?.toLocaleString('fr-FR')} USD
-                        </div>
-                      </div>
-                    </div>
+                  {selectedParcelle?.id && !estGratuit(selectedParcelle) && Number(selectedParcelle.prix) > 0 && (
+                    <PaymentHistory
+                      parcelleIds={[selectedParcelle.id]}
+                      masquerSiVide={!estEchelonnee(selectedParcelle)}
+                      vente={{
+                        type: "parcelle", id: selectedParcelle.id, prix: Number(selectedParcelle.prix),
+                        paye: Number(selectedParcelle.amount_paid || 0), reste: Number(selectedParcelle.remaining_amount || 0),
+                      }}
+                    />
                   )}
                 </div>
               </>

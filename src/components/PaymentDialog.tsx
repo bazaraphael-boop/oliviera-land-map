@@ -11,6 +11,7 @@ import jsPDF from "jspdf";
 import headerImage from "@/assets/en_tete_concession_manuel.jpg";
 import { PaymentProofPicker } from "@/components/PaymentProofPicker";
 import { PaymentHistory } from "@/components/PaymentHistory";
+import { dateDuVersement } from "@/lib/versements";
 import { PAYMENT_PROOF_BUCKET, paymentProofPath, validatePaymentProof } from "@/lib/payment-proof";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -42,6 +43,8 @@ export const PaymentDialog = ({
   const [amount, setAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("");
   const [notes, setNotes] = useState("");
+  const aujourdhui = new Date().toLocaleDateString("fr-CA");
+  const [jour, setJour] = useState(aujourdhui);
   const [loading, setLoading] = useState(false);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const queryClient = useQueryClient();
@@ -236,6 +239,11 @@ export const PaymentDialog = ({
       return;
     }
     
+    if (!jour || jour > aujourdhui) {
+      toast.error("Choisissez la date du versement, au plus tard aujourd'hui.");
+      return;
+    }
+    
     setLoading(true);
     let uploadedProofPath: string | null = null;
     let paymentSaved = false;
@@ -258,6 +266,7 @@ export const PaymentDialog = ({
         proof_file_path: uploadedProofPath,
         proof_file_name: proofFile?.name.slice(0, 255) || null,
         amount: paymentAmount,
+        payment_date: jour === aujourdhui ? new Date().toISOString() : dateDuVersement(jour),
         payment_method: paymentMethod,
         notes: notes,
         invoice_number: invoiceNumber,
@@ -313,7 +322,7 @@ export const PaymentDialog = ({
       onPaymentComplete();
       setAmount("");
       setPaymentMethod("");
-      setNotes("");
+      setNotes(""); setJour(aujourdhui);
       setProofFile(null);
     } catch (error) {
       if (uploadedProofPath && !paymentSaved) {
@@ -335,7 +344,7 @@ export const PaymentDialog = ({
         setProofFile(null);
         setAmount("");
         setPaymentMethod("");
-        setNotes("");
+        setNotes(""); setJour(aujourdhui);
       }
       onOpenChange(isOpen);
     }}>
@@ -415,6 +424,11 @@ export const PaymentDialog = ({
                   required
                   max={remainingAmount}
                 />
+              </div>
+              
+              <div>
+                <Label htmlFor="jour-versement">Date du versement</Label>
+                <Input id="jour-versement" type="date" value={jour} max={aujourdhui} onChange={(e) => setJour(e.target.value)} required />
               </div>
               
               <div>

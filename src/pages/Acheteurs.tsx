@@ -37,7 +37,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { BuyerActions, BuyerCard } from "@/components/BuyerCard";
-import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { estGratuit, Etat, Gratuit, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { BuyerStatsCards } from "@/components/BuyerStatsCards";
 import { BuyerDetailsDialog } from "@/components/BuyerDetailsDialog";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
@@ -1468,6 +1468,10 @@ const Acheteurs = () => {
     ...a.parcelles.map((p) => p.rmb_number || p.numero),
     ...a.hectares.map((h) => h.rmb_number || h.name),
   ].filter(Boolean) as string[];
+  const toutGratuit = (a: Acheteur) => {
+    const terrains = [...a.parcelles, ...a.hectares] as { sale_type?: string | null }[];
+    return terrains.length > 0 && terrains.every(estGratuit);
+  };
   const colonnesAcheteurs: Colonne<Acheteur>[] = [
     { titre: "Acheteur", tri: (a) => a.buyer_name, rendu: (a) => <Principal detail={a.buyer_phone || a.buyer_email}>{a.buyer_name}</Principal> },
     {
@@ -1475,6 +1479,7 @@ const Acheteurs = () => {
       tri: (a) => a.parcelles.length + a.hectares.length,
       rendu: (a) => {
         const liste = numeros(a);
+        const gratuits = [...a.parcelles, ...a.hectares].filter((t: any) => estGratuit(t)).length;
         const quantite = [
           a.nombreParcelles > 0 ? `${a.nombreParcelles} parcelle${a.nombreParcelles > 1 ? "s" : ""}` : null,
           a.nombreHectares > 0 ? `${a.nombreHectares.toLocaleString("fr-FR")} ha` : null,
@@ -1482,6 +1487,7 @@ const Acheteurs = () => {
         return (
           <>
             <span className="block">{quantite || <Rien />}</span>
+            {gratuits > 0 && !toutGratuit(a) && <span className="block"><Gratuit>dont {gratuits} gratuit{gratuits > 1 ? "s" : ""}</Gratuit></span>}
             {liste.length > 0 && (
               <span className="mt-0.5 block text-muted-foreground" title={liste.join(", ")}>
                 {liste.slice(0, 2).join(", ")}{liste.length > 2 && ` et ${liste.length - 2} autre${liste.length > 3 ? "s" : ""}`}
@@ -1494,8 +1500,8 @@ const Acheteurs = () => {
     {
       titre: "Payé (USD)", nombre: true,
       tri: (a) => a.totalAchat || null,
-      cacheeSurTelephone: (a) => !a.totalAchat,
-      rendu: (a) => (a.totalAchat ? <span className="font-semibold">{montant(a.totalAchat)}</span> : <Rien />),
+      cacheeSurTelephone: (a) => !a.totalAchat && !toutGratuit(a),
+      rendu: (a) => (toutGratuit(a) ? <Gratuit /> : a.totalAchat ? <span className="font-semibold">{montant(a.totalAchat)}</span> : <Rien />),
     },
     {
       titre: "À compléter",
@@ -1713,6 +1719,7 @@ const Acheteurs = () => {
             cle={(a) => a.id}
             unite={["acheteur", "acheteurs"]}
             onLigne={handleShowDetails}
+            gratuit={toutGratuit}
             vide="Aucun acheteur ne correspond à votre recherche."
             filtre={`${docFilter}${searchTerm}`}
           />

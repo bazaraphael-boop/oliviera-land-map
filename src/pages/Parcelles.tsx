@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { estGratuit, Etat, Gratuit, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { LayoutGrid, LayoutList } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
@@ -24,7 +24,7 @@ import { PaymentDialog } from "@/components/PaymentDialog";
 import { HectareSelector } from "@/components/HectareSelector";
 import { MultiDocumentUploader, uploadDocEntries, type DocEntry } from "@/components/MultiDocumentUploader";
 import { auditHectare } from "@/lib/numberingAudit";
-import { compareParcellesByRmbSuite, getNextAvailableRmb, extractRmbNumber, getNextParcelleInHectareRmb, getHectareRootRmb } from "@/lib/rmbSuite";
+import { afficherRmb, compareParcellesByRmbSuite, getNextAvailableRmb, extractRmbNumber, getNextParcelleInHectareRmb, getHectareRootRmb } from "@/lib/rmbSuite";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
 import { BuyerQuotaSuggestion } from "@/components/BuyerQuotaSuggestion";
 import { hectareCapacity } from "@/lib/hectareCapacity";
@@ -1040,7 +1040,6 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
   // L'emplacement n'est utile que dans les vues qui mélangent les rattachements
   const showLocation = selectedHectare === "all" || selectedHectare === "assigned";
 
-  const estGratuite = (p: any) => p.sale_type === "onereux" || p.sale_type === "onéreux";
   const prixARenseigner = (p: any) => p.sale_type === "a_renseigner" || (p.status === "vendu" && !p.sale_type);
   const menuParcelle = (parcelle: any) => (
       <DropdownMenu>
@@ -1063,7 +1062,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
             <ArrowLeftRight className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Changer l'affectation</span>
           </DropdownMenuItem>
-          {parcelle.status === "vendu" && parcelle.remaining_amount > 0 && !estGratuite(parcelle) && (
+          {parcelle.status === "vendu" && parcelle.remaining_amount > 0 && !estGratuit(parcelle) && (
             <DropdownMenuItem onClick={() => handleAddPayment(parcelle)} className="gap-2 cursor-pointer text-sm">
               <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
               <span>Ajouter un paiement</span>
@@ -1089,19 +1088,19 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
     ) },
     { titre: "Surface (m²)", nombre: true, tri: (p) => Number(p.surface || 0), rendu: (p) => montant(p.surface) },
     { titre: "Acheteur", tri: (p) => p.buyer_name, cacheeSurTelephone: (p) => !p.buyer_name, rendu: (p) => p.buyer_name || <Rien /> },
-    { titre: "État", tri: (p) => p.status, rendu: (p) => <Etat couleur={p.status === "vendu" ? "bleu" : p.status === "reserve" ? "orange" : "vert"}>{getStatusStyle(p.status).label}</Etat> },
+    { titre: "État", tri: (p) => p.status, rendu: (p) => estGratuit(p) ? <Etat couleur="violet">Gratuite</Etat> : <Etat couleur={p.status === "vendu" ? "bleu" : p.status === "reserve" ? "orange" : "vert"}>{getStatusStyle(p.status).label}</Etat> },
     {
       titre: "Prix (USD)", nombre: true,
-      tri: (p) => (estGratuite(p) || prixARenseigner(p) ? null : Number(p.prix || 0)),
-      rendu: (p) => estGratuite(p) ? <span className="text-muted-foreground">Gratuit</span>
+      tri: (p) => (estGratuit(p) || prixARenseigner(p) ? null : Number(p.prix || 0)),
+      rendu: (p) => estGratuit(p) ? <Gratuit />
         : prixARenseigner(p) ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span>
         : Number(p.prix) ? montant(p.prix) : <Rien />,
     },
     {
       titre: "Reste (USD)", nombre: true,
-      tri: (p) => (estGratuite(p) ? null : Number(p.remaining_amount) || null),
-      cacheeSurTelephone: (p) => estGratuite(p) || !Number(p.remaining_amount),
-      rendu: (p) => !estGratuite(p) && Number(p.remaining_amount) > 0
+      tri: (p) => (estGratuit(p) ? null : Number(p.remaining_amount) || null),
+      cacheeSurTelephone: (p) => estGratuit(p) || !Number(p.remaining_amount),
+      rendu: (p) => !estGratuit(p) && Number(p.remaining_amount) > 0
         ? <strong className="font-semibold text-destructive">{montant(p.remaining_amount)}</strong> : <Rien />,
     },
     { titre: "Actions", action: true, rendu: menuParcelle },
@@ -1259,6 +1258,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                 lignes={filteredParcelles}
                 cle={(p) => p.id}
                 unite={["parcelle", "parcelles"]}
+                gratuit={(t) => estGratuit(t)}
                 selection={{ choisie: (p) => selectedIds.has(p.id), basculer: (p) => toggleSelected(p.id), libelle: (p) => `Sélectionner la parcelle ${p.numero}` }}
                 vide={null}
                 filtre={`${selectedHectare}${sortBy}${deferredSearchTerm}`}
@@ -1272,7 +1272,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
         >
           {displayedParcelles.map((parcelle) => {
             const quotaCount = Math.ceil(Number(parcelle.surface || 600) / 600);
-            const isGratuit = parcelle.sale_type === "onereux" || parcelle.sale_type === "onéreux";
+            const isGratuit = estGratuit(parcelle);
             const isPriceMissing = parcelle.sale_type === "a_renseigner" || (parcelle.status === "vendu" && !parcelle.sale_type);
             const rmb = parcelle.rmb_number || parcelle.hectares?.rmb_number;
             const status = getStatusStyle(parcelle.status);
@@ -1281,7 +1281,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
               <Card
                 key={parcelle.id}
                 className={`flex flex-col bg-card rounded-xl transition-shadow hover:shadow-md ${
-                  selectedIds.has(parcelle.id) ? "border-primary ring-2 ring-primary/30" : "border-border/80"
+                  selectedIds.has(parcelle.id) ? "border-primary ring-2 ring-primary/30" : isGratuit ? "border-violet-300 bg-violet-100/70 dark:border-violet-500/40 dark:bg-violet-500/15" : "border-border/80"
                 }`}
               >
                 {/* Identité : sélection, numéro, statut, actions */}
@@ -1294,11 +1294,10 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                   />
                   <div className="min-w-0 flex-1">
                     <h3 className="font-semibold text-base leading-tight text-foreground truncate" title={`Parcelle ${parcelle.numero}`}>
-                      Parcelle {parcelle.numero}
+                      {parcelle.numero}
                     </h3>
                     <p className="mt-1 text-xs text-muted-foreground tabular-nums truncate">
-                      {rmb ? `RMB ${rmb}` : "Sans RMB"}
-                      <span aria-hidden="true"> · </span>
+                      {rmb && afficherRmb(rmb) !== parcelle.numero && <>{afficherRmb(rmb)}<span aria-hidden="true">, </span></>}
                       {Number(parcelle.surface || 0).toLocaleString("fr-FR")} m²
                       {quotaCount > 1 && (
                         <>
@@ -1308,9 +1307,8 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                       )}
                     </p>
                   </div>
-                  <span className={`shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-2 py-0.5 rounded-full ${status.className}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} aria-hidden="true" />
-                    {status.label}
+                  <span className="shrink-0 pt-0.5 text-xs">
+                    {isGratuit ? <Etat couleur="violet">Gratuite</Etat> : <Etat couleur={parcelle.status === "vendu" ? "bleu" : parcelle.status === "reserve" ? "orange" : "vert"}>{status.label}</Etat>}
                   </span>
                   <div className="-mr-2 -mt-1">{menuParcelle(parcelle)}</div>
                 </div>
@@ -1348,7 +1346,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                 <div className="mt-auto pt-4">
                   <div className="mx-4 flex items-baseline justify-between gap-2 border-t border-border/60 py-3 text-sm">
                     {isGratuit ? (
-                      <span className="text-muted-foreground">À titre gratuit</span>
+                      <Gratuit>À titre gratuit</Gratuit>
                     ) : isPriceMissing ? (
                       <span className="font-medium text-amber-700 dark:text-amber-400">
                         Prix à renseigner

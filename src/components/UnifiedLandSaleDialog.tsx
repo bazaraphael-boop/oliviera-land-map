@@ -580,6 +580,15 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
       finalMergeGroupId = selectedExistingBuyer.mergedGroupId || selectedExistingBuyer.id;
     }
 
+    const nouvelId = crypto.randomUUID();
+    // L'acompte du jour entre dans l'historique des versements, avec sa date.
+    const daterAcompte = async (terrain: { hectare_id: string } | { parcelle_id: string }) => {
+      if (paymentType !== "partiel" || parsedAmountPaid <= 0) return;
+      const { error } = await supabase.from("payments").insert([{ ...terrain, amount: parsedAmountPaid, notes: "Acompte à l'inscription" }]);
+      if (error) toast.warning("La vente est enregistrée, mais pas la date de l'acompte. Ajoutez-la dans les versements de ce terrain.");
+      void queryClient.invalidateQueries({ queryKey: ["payment-history"] });
+    };
+
     try {
       setIsSubmitting(true);
 
@@ -630,9 +639,10 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
             .eq("id", existingAvailableHectare.id);
           if (error) throw error;
         } else {
-          const { error } = await supabase.from("hectares").insert([hectarePayload]);
+          const { error } = await supabase.from("hectares").insert([{ id: nouvelId, ...hectarePayload }]);
           if (error) throw error;
         }
+        await daterAcompte({ hectare_id: existingAvailableHectare?.id ?? nouvelId });
       } else {
         // Enregistrement d'une Parcelle (seule ou dans un hectare)
         const targetHectareId = itemType === "parcelle_in_hectare" ? hectareId : null;
@@ -679,9 +689,10 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
             .eq("id", existingAvailableParcelle.id);
           if (error) throw error;
         } else {
-          const { error } = await supabase.from("parcelles").insert([parcellePayload]);
+          const { error } = await supabase.from("parcelles").insert([{ id: nouvelId, ...parcellePayload }]);
           if (error) throw error;
         }
+        await daterAcompte({ parcelle_id: existingAvailableParcelle?.id ?? nouvelId });
       }
 
       // Invalidation des caches
