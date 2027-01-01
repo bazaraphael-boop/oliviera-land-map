@@ -5,7 +5,7 @@
 // - Données : les lectures Supabase passent par le réseau et, hors connexion,
 //   la dernière réponse reçue est servie. Ce cache est vidé à la déconnexion.
 
-const APP_CACHE = 'mjo-app-v2';
+const APP_CACHE = 'mjo-app-v3';
 const DATA_CACHE = 'mjo-data-v1';
 const MANIFEST_URL = '/asset-manifest.json';
 const SHELL = [
@@ -302,19 +302,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Fichiers de l'app : cache d'abord (noms versionnés), puis réseau
   if (url.origin === self.location.origin) {
+    const fromNetwork = () =>
+      fetch(request).then((response) => {
+        if (response && response.status === 200 && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(APP_CACHE).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      });
+    // Seuls les fichiers de /assets/ changent de nom à chaque publication : le cache suffit.
+    // Les autres gardent leur nom : réseau d'abord, sinon une ancienne version reste affichée.
     event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(APP_CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        });
-      })
+      url.pathname.startsWith('/assets/')
+        ? caches.match(request).then((cached) => cached || fromNetwork())
+        : fromNetwork().catch(async () => (await caches.match(request)) || Response.error())
     );
   }
 });
