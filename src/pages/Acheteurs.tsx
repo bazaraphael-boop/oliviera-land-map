@@ -9,7 +9,7 @@ import {
   Search, User, Plus, MapPin, DollarSign, LayoutList, LayoutGrid, Grid3x3, 
   Map as MapIcon, Phone, Mail, Download, AlertTriangle, CheckCircle2, 
   Calendar, FileSpreadsheet, FileText, Loader2, ArrowUpDown, Clock,
-  SlidersHorizontal, Trash2
+  SlidersHorizontal, Trash2, FileUp
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useNotify } from "@/hooks/useNotify";
@@ -42,6 +42,7 @@ import { BuyerDetailsDialog } from "@/components/BuyerDetailsDialog";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
 import { BuyerQuotaSuggestion } from "@/components/BuyerQuotaSuggestion";
 import { UnifiedLandSaleDialog } from "@/components/UnifiedLandSaleDialog";
+import { ImportClientsDialog } from "@/components/ImportClientsDialog";
 import { EditBuyerQuotaDialog } from "@/components/EditBuyerQuotaDialog";
 import { DeleteBuyerDialog } from "@/components/DeleteBuyerDialog";
 
@@ -113,6 +114,7 @@ interface Acheteur {
 const Acheteurs = () => {
   const navigate = useNavigate();
   const { notify } = useNotify();
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [acheteurs, setAcheteurs] = useState<Acheteur[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -1513,6 +1515,17 @@ const Acheteurs = () => {
               <span className="md:hidden">Export</span>
             </Button>
 
+            <Button
+              variant="outline"
+              onClick={() => setShowImportDialog(true)}
+              className="h-11 px-3 sm:px-4 border-primary/30 hover:bg-primary/10 text-foreground flex items-center gap-2"
+              title="Inscrire les clients du Rapport des clients"
+            >
+              <FileUp className="w-4 h-4 text-primary" />
+              <span className="hidden md:inline">Importer des clients</span>
+              <span className="md:hidden">Import</span>
+            </Button>
+
             <Button onClick={() => setShowNewBuyerDialog(true)} className="h-11 px-4 gap-2 font-semibold">
               <Plus className="w-4 h-4" />
               <span className="hidden sm:inline">Nouvelle Inscription Foncière</span>
@@ -2168,6 +2181,8 @@ const Acheteurs = () => {
         </Dialog>
 
         {/* Guichet unique d'inscription foncière & acquéreur */}
+        <ImportClientsDialog open={showImportDialog} onOpenChange={setShowImportDialog} onSuccess={loadAcheteurs} />
+
         <UnifiedLandSaleDialog
           open={showNewBuyerDialog}
           onOpenChange={setShowNewBuyerDialog}
