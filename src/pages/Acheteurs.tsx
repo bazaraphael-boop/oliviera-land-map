@@ -1475,9 +1475,9 @@ const Acheteurs = () => {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
             {/* Switch vue cartes / tableau */}
-            <div className="flex items-center border border-border rounded-lg overflow-hidden">
+            <div className="flex shrink-0 items-center border border-border rounded-lg overflow-hidden">
               <button
                 type="button"
                 onClick={() => setViewMode("cards")}
