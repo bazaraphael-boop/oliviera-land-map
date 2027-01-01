@@ -1,4 +1,5 @@
-import { lireVentes } from "@/lib/typeVente";
+import { ListeModes, ModeModifiable, MODES } from "@/components/ModeAcquisition";
+import { lireVentes, modeDe, typePaiement, sansPrix } from "@/lib/typeVente";
 import { useEffect, useState, useMemo, useDeferredValue, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -445,6 +446,37 @@ const Parcelles = () => {
     }
   };
 
+  // Les terrains qui ont déjà un prix gardent leur prix et leurs paiements.
+  const aPasserOnereux = selectedParcelles.filter((p) => p.status === "vendu" && modeDe(p) !== "onereux");
+  const handleBulkOnereux = async () => {
+    if (!confirm(`Passer ${aPasserOnereux.length} parcelle(s) à titre onéreux ?`)) return;
+    setBulkSubmitting(true);
+    try {
+      const sansPrix = aPasserOnereux.filter((p) => !(Number(p.prix) > 0)).map((p) => p.id);
+      const avecPrix = aPasserOnereux.filter((p) => Number(p.prix) > 0).map((p) => p.id);
+      let faites = 0;
+      for (const [ids, champs] of [
+        [sansPrix, { sale_type: "onereux", payment_type: null }],
+        [avecPrix, { sale_type: "onereux" }],
+      ] as const) {
+        if (ids.length === 0) continue;
+        const { data, error } = await supabase.from("parcelles").update(champs).in("id", ids).select("id");
+        if (error) throw error;
+        faites += data?.length ?? 0;
+      }
+      if (faites === 0) throw new Error("votre compte n'a pas le droit de modifier ces terrains");
+      toast.success(`${faites} parcelle(s) à titre onéreux`);
+      clearSelection();
+      await refreshParcelles();
+      queryClient.invalidateQueries({ queryKey: ["acheteurs"] });
+    } catch (err: any) {
+      console.error("Erreur mode groupé:", err);
+      toast.error(`Erreur : ${err.message || "Erreur inconnue"}`);
+    } finally {
+      setBulkSubmitting(false);
+    }
+  };
+
   const handleBulkDelete = async () => {
     const count = selectedParcelles.length;
     if (count === 0) return;
@@ -508,7 +540,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
       }
 
       const isARenseigner = formData.sale_type === "a_renseigner";
-      const prix = isARenseigner ? 0 : parseFloat(formData.prix);
+      const prix = isARenseigner ? 0 : (parseFloat(formData.prix) || 0);
 
       const { data: newParcelleData, error } = await supabase.from("parcelles").insert([
         {
@@ -680,7 +712,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
       }
 
       const isARenseigner = editFormData.sale_type === "a_renseigner";
-      const prix = isARenseigner ? 0 : (parseFloat(editFormData.prix) || selectedParcelle.prix || 0);
+      const prix = isARenseigner ? 0 : (parseFloat(editFormData.prix) || (editFormData.sale_type === "onereux" ? 0 : selectedParcelle.prix) || 0);
 
       const updateData: any = {
         status: editFormData.status,
@@ -699,14 +731,14 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
           return;
         }
         
-        const amountPaid = isARenseigner ? 0 : (editFormData.payment_type === "total" ? prix : (parseFloat(editFormData.amount_paid) || 0));
+        const amountPaid = sansPrix(editFormData.sale_type, prix) ? 0 : (editFormData.payment_type === "total" ? prix : (parseFloat(editFormData.amount_paid) || 0));
         const remainingAmount = isARenseigner ? 0 : (editFormData.payment_type === "partiel" ? prix - amountPaid : 0);
         
         updateData.buyer_name = editFormData.buyer_name;
         updateData.buyer_phone = editFormData.buyer_phone || null;
         updateData.buyer_email = editFormData.buyer_email || null;
         updateData.sale_date = isARenseigner ? null : (editFormData.sale_date || new Date().toISOString());
-        updateData.payment_type = isARenseigner ? "total" : editFormData.payment_type;
+        updateData.payment_type = typePaiement(editFormData.sale_type, prix, editFormData.payment_type);
         updateData.amount_paid = amountPaid;
         updateData.remaining_amount = remainingAmount;
 
@@ -939,7 +971,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
       // Informations générales
       pdf.setFontSize(12);
       pdf.setFont("helvetica", "normal");
-      pdf.text(`Date: ${new Date(saleData.sale_date).toLocaleDateString()}`, 20, yPos);
+      pdf.text(`Date: ${saleData.sale_date ? new Date(saleData.sale_date).toLocaleDateString("fr-FR") : "non renseignée"}`, 20, yPos);
       yPos += 10;
       pdf.text(`Parcelle N°: ${parcelle.numero}`, 20, yPos);
       yPos += 10;
@@ -949,7 +981,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
       // Type de vente
       const isARenseignerSale = saleData.sale_type === "a_renseigner" || (!saleData.sale_type && (saleData.status === "vendu" || Boolean(saleData.buyer_name)));
       pdf.setFont("helvetica", "bold");
-      pdf.text(`Type de vente: ${isARenseignerSale ? "À renseigner" : "Vente normale"}`, 20, yPos);
+      pdf.text(`Mode d'acquisition: ${MODES[isARenseignerSale ? "a_renseigner" : modeDe(saleData)].nom}`, 20, yPos);
       yPos += 15;
       
       // Informations acheteur
@@ -1089,10 +1121,13 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
     { titre: "Acheteur", tri: (p) => p.buyer_name, cacheeSurTelephone: (p) => !p.buyer_name, rendu: (p) => p.buyer_name || <Rien /> },
     { titre: "État", tri: (p) => p.status, rendu: (p) => <Etat couleur={p.status === "vendu" ? "bleu" : p.status === "reserve" ? "orange" : "vert"}>{getStatusStyle(p.status).label}</Etat> },
     {
+      titre: "Acquisition", tri: (p) => (p.status === "vendu" ? MODES[modeDe(p)].nom : null), cacheeSurTelephone: (p) => p.status !== "vendu",
+      rendu: (p) => p.status === "vendu" ? <ModeModifiable type="parcelle" terrain={p} nom={`Parcelle ${p.numero}`} onFait={refreshParcelles} /> : <Rien />,
+    },
+    {
       titre: "Prix (USD)", nombre: true,
       tri: (p) => (prixARenseigner(p) ? null : Number(p.prix || 0)),
-      rendu: (p) => prixARenseigner(p) ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span>
-        : Number(p.prix) ? montant(p.prix) : <Rien />,
+      rendu: (p) => Number(p.prix) ? montant(p.prix) : <Rien />,
     },
     {
       titre: "Reste (USD)", nombre: true,
@@ -1256,6 +1291,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                 lignes={filteredParcelles}
                 cle={(p) => p.id}
                 unite={["parcelle", "parcelles"]}
+                trait={(p) => p.status === "vendu" ? MODES[modeDe(p)].trait : undefined}
                 selection={{ choisie: (p) => selectedIds.has(p.id), basculer: (p) => toggleSelected(p.id), libelle: (p) => `Sélectionner la parcelle ${p.numero}` }}
                 vide={null}
                 filtre={`${selectedHectare}${sortBy}${deferredSearchTerm}`}
@@ -1269,7 +1305,6 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
         >
           {displayedParcelles.map((parcelle) => {
             const quotaCount = Math.ceil(Number(parcelle.surface || 600) / 600);
-            const isPriceMissing = parcelle.sale_type === "a_renseigner" || (parcelle.status === "vendu" && !parcelle.sale_type);
             const rmb = parcelle.rmb_number || parcelle.hectares?.rmb_number;
             const status = getStatusStyle(parcelle.status);
 
@@ -1277,7 +1312,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
               <Card
                 key={parcelle.id}
                 className={`flex flex-col bg-card rounded-xl transition-shadow hover:shadow-md ${
-                  selectedIds.has(parcelle.id) ? "border-primary ring-2 ring-primary/30" : "border-border/80"
+                  selectedIds.has(parcelle.id) ? "border-primary ring-2 ring-primary/30" : parcelle.status === "vendu" ? MODES[modeDe(parcelle)].bord : "border-border/80"
                 }`}
               >
                 {/* Identité : sélection, numéro, statut, actions */}
@@ -1340,19 +1375,11 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
 
                 {/* Montant */}
                 <div className="mt-auto pt-4">
-                  <div className="mx-4 flex items-baseline justify-between gap-2 border-t border-border/60 py-3 text-sm">
-                    {isPriceMissing ? (
-                      <span className="font-medium text-amber-700 dark:text-amber-400">
-                        Prix à renseigner
-                        {Number(parcelle.prix) > 0 && (
-                          <span className="tabular-nums"> · ${Number(parcelle.prix).toLocaleString("fr-FR")}</span>
-                        )}
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-foreground tabular-nums">
-                        ${Number(parcelle.prix || 0).toLocaleString("fr-FR")}
-                      </span>
-                    )}
+                  <div className="mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 py-3 text-sm">
+                    <span className="font-semibold text-foreground tabular-nums">
+                      {Number(parcelle.prix) > 0 ? `${montant(parcelle.prix)} USD` : <Rien />}
+                    </span>
+                    {parcelle.status === "vendu" && <ModeModifiable type="parcelle" terrain={parcelle} nom={`Parcelle ${parcelle.numero}`} onFait={refreshParcelles} />}
                     {parcelle.payment_type === "partiel" && Number(parcelle.remaining_amount) > 0 && (
                       <span className="text-xs font-medium text-destructive tabular-nums">
                         Reste ${Number(parcelle.remaining_amount).toLocaleString("fr-FR")}
@@ -1408,6 +1435,11 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                 <Sparkles className="w-3.5 h-3.5" />
                 Rendre parcelles seules
               </Button>
+              {aPasserOnereux.length > 0 && (
+                <Button variant="outline" size="sm" className={`h-8 text-xs ${MODES.onereux.fond} ${MODES.onereux.bord}`} disabled={bulkSubmitting} onClick={handleBulkOnereux}>
+                  Passer à titre onéreux ({aPasserOnereux.length})
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -1651,19 +1683,8 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
               {/* Prix et type de vente */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs font-medium">Type de vente</Label>
-                  <Select
-                    value={formData.sale_type}
-                    onValueChange={(val) => setFormData(prev => ({ ...prev, sale_type: val }))}
-                  >
-                    <SelectTrigger className="mt-1 h-9 text-xs bg-background">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="normal">Vente normale</SelectItem>
-                      <SelectItem value="a_renseigner">À renseigner</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label className="text-xs font-medium">Mode d'acquisition</Label>
+                  <ListeModes className="h-9 text-xs" value={formData.sale_type} onChange={(m) => setFormData(prev => ({ ...prev, sale_type: m }))} />
                 </div>
 
                 {formData.sale_type !== "a_renseigner" && (
@@ -1818,7 +1839,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                     <div>
                       <Label className="text-sm font-medium flex items-center gap-2">
                         <DollarSign className="w-3.5 h-3.5" />
-                        Prix (USD) *
+                        {editFormData.sale_type === "onereux" ? "Prix ou valeur (USD), facultatif" : "Prix (USD) *"}
                       </Label>
                       <Input
                         type="number"
@@ -1836,21 +1857,8 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <Label className="text-sm font-medium">Type de vente</Label>
-                    <Select
-                      value={editFormData.sale_type}
-                      onValueChange={(value) =>
-                        setEditFormData({ ...editFormData, sale_type: value })
-                      }
-                    >
-                      <SelectTrigger className="mt-1 bg-background">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="bg-popover">
-                        <SelectItem value="normal">Vente normale</SelectItem>
-                        <SelectItem value="a_renseigner">À renseigner</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Label className="text-sm font-medium">Mode d'acquisition</Label>
+                    <ListeModes value={editFormData.sale_type} onChange={(m) => setEditFormData({ ...editFormData, sale_type: m })} />
                   </div>
                   
                   <div>
@@ -1965,7 +1973,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                   </div>
 
                   {/* Section: Détails de paiement */}
-                  {editFormData.sale_type !== "a_renseigner" && (
+                  {editFormData.sale_type !== "a_renseigner" && (editFormData.sale_type === "normal" || Number(editFormData.prix) > 0) && (
                     <div className="bg-primary/5 p-4 rounded-xl border border-primary/20 space-y-4">
                       <div className="flex items-center gap-2 pb-1 border-b border-primary/10">
                         <CreditCard className="w-4.5 h-4.5 text-primary" />

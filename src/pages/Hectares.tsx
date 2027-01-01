@@ -1,4 +1,5 @@
-import { lireVentes } from "@/lib/typeVente";
+import { ListeModes, ModeModifiable, MODES } from "@/components/ModeAcquisition";
+import { lireVentes, modeDe, typePaiement, sansPrix } from "@/lib/typeVente";
 import { useEffect, useState, useMemo, useDeferredValue } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -276,7 +277,7 @@ const Hectares = () => {
       const isVente = formData.buyer_name.trim() !== "";
       const isARenseigner = isVente && formData.sale_type === "a_renseigner";
       const prix = isARenseigner ? 0 : (parseFloat(formData.prix) || 0);
-      const amountPaid = isARenseigner ? 0 : (parseFloat(formData.amount_paid) || (formData.payment_type === "total" ? prix : 0));
+      const amountPaid = sansPrix(formData.sale_type, prix) ? 0 : (parseFloat(formData.amount_paid) || (formData.payment_type === "total" ? prix : 0));
       const remainingAmount = isARenseigner ? 0 : (formData.payment_type === "partiel" ? prix - amountPaid : 0);
       
       const hectareData = {
@@ -293,7 +294,7 @@ const Hectares = () => {
         buyer_email: isVente ? formData.buyer_email || null : null,
         sale_type: isVente ? (isARenseigner ? null : formData.sale_type) : null,
         purchase_type: isVente ? formData.purchase_type : null,
-        payment_type: isVente ? (isARenseigner ? "total" : formData.payment_type) : null,
+        payment_type: isVente ? typePaiement(formData.sale_type, prix, formData.payment_type) : null,
         amount_paid: isVente ? amountPaid : 0,
         remaining_amount: isVente ? remainingAmount : 0,
         sale_date: isVente ? (isARenseigner ? null : new Date().toISOString()) : null,
@@ -537,7 +538,7 @@ const Hectares = () => {
       const isVente = addParcelleForm.status === "vendu" || Boolean(addParcelleForm.buyer_name?.trim());
       const isARenseigner = isVente && addParcelleForm.sale_type === "a_renseigner";
       const prix = isARenseigner ? 0 : (parseFloat(addParcelleForm.prix) || 0);
-      const amountPaid = isARenseigner ? 0 : (parseFloat(addParcelleForm.amount_paid) || (addParcelleForm.payment_type === "total" ? prix : 0));
+      const amountPaid = sansPrix(addParcelleForm.sale_type, prix) ? 0 : (parseFloat(addParcelleForm.amount_paid) || (addParcelleForm.payment_type === "total" ? prix : 0));
       const remainingAmount = isARenseigner ? 0 : (addParcelleForm.payment_type === "partiel" ? Math.max(0, prix - amountPaid) : 0);
 
       const payload: any = {
@@ -560,7 +561,7 @@ const Hectares = () => {
         buyer_birth_date: isVente ? (addParcelleForm.buyer_birth_date || null) : null,
         sale_type: isVente ? (isARenseigner ? null : addParcelleForm.sale_type) : null,
         purchase_type: "parcelle",
-        payment_type: isVente ? (isARenseigner ? "total" : addParcelleForm.payment_type) : null,
+        payment_type: isVente ? typePaiement(addParcelleForm.sale_type, prix, addParcelleForm.payment_type) : null,
         amount_paid: isVente ? amountPaid : 0,
         remaining_amount: isVente ? remainingAmount : 0,
         sale_date: isVente ? (isARenseigner ? null : new Date().toISOString()) : null,
@@ -666,7 +667,7 @@ const Hectares = () => {
       buyer_children_count: parcelle.buyer_children_count !== null && parcelle.buyer_children_count !== undefined ? String(parcelle.buyer_children_count) : "",
       buyer_birth_place: parcelle.buyer_birth_place || "",
       buyer_birth_date: parcelle.buyer_birth_date || "",
-      sale_type: parcelle.sale_type || "normal",
+      sale_type: parcelle.status === "vendu" ? modeDe(parcelle) : "normal",
       payment_type: parcelle.payment_type || "total",
       amount_paid: (parcelle.amount_paid || 0).toString(),
     });
@@ -693,7 +694,7 @@ const Hectares = () => {
       const isVente = editParcelleInHectareForm.status === "vendu" || Boolean(editParcelleInHectareForm.buyer_name?.trim());
       const isARenseigner = isVente && editParcelleInHectareForm.sale_type === "a_renseigner";
       const prix = isARenseigner ? 0 : (parseFloat(editParcelleInHectareForm.prix) || 0);
-      const amountPaid = isARenseigner ? 0 : (parseFloat(editParcelleInHectareForm.amount_paid) || (editParcelleInHectareForm.payment_type === "total" ? prix : 0));
+      const amountPaid = sansPrix(editParcelleInHectareForm.sale_type, prix) ? 0 : (parseFloat(editParcelleInHectareForm.amount_paid) || (editParcelleInHectareForm.payment_type === "total" ? prix : 0));
       const remainingAmount = isARenseigner ? 0 : (editParcelleInHectareForm.payment_type === "partiel" ? Math.max(0, prix - amountPaid) : 0);
 
       const updateData: any = {
@@ -714,7 +715,7 @@ const Hectares = () => {
         buyer_birth_place: isVente ? (editParcelleInHectareForm.buyer_birth_place.trim() || null) : null,
         buyer_birth_date: isVente ? (editParcelleInHectareForm.buyer_birth_date || null) : null,
         sale_type: isVente ? (isARenseigner ? null : editParcelleInHectareForm.sale_type) : null,
-        payment_type: isVente ? (isARenseigner ? "total" : editParcelleInHectareForm.payment_type) : null,
+        payment_type: isVente ? typePaiement(editParcelleInHectareForm.sale_type, prix, editParcelleInHectareForm.payment_type) : null,
         amount_paid: isVente ? amountPaid : 0,
         remaining_amount: isVente ? remainingAmount : 0,
         sale_date: isVente ? (isARenseigner ? null : new Date().toISOString()) : null,
@@ -1031,15 +1032,8 @@ const Hectares = () => {
                       </div>
                       
                       <div>
-                        <Label className="text-sm font-medium">Type de vente</Label>
-                        <select
-                          value={formData.sale_type}
-                          onChange={(e) => setFormData({ ...formData, sale_type: e.target.value })}
-                          className="w-full h-10 px-3 rounded-md border border-input bg-background mt-1"
-                        >
-                          <option value="normal">Vente normale</option>
-                          <option value="a_renseigner">À renseigner</option>
-                        </select>
+                        <Label className="text-sm font-medium">Mode d'acquisition</Label>
+                        <ListeModes value={formData.sale_type} onChange={(m) => setFormData({ ...formData, sale_type: m })} />
                       </div>
                       
                       {formData.sale_type === "a_renseigner" ? (
@@ -1052,7 +1046,7 @@ const Hectares = () => {
                             </p>
                           </div>
                         </div>
-                      ) : (
+                      ) : (formData.sale_type === "normal" || Number(formData.prix) > 0) && (
                         <>
                           <div>
                             <Label className="text-sm font-medium">Type de paiement</Label>
@@ -1133,6 +1127,7 @@ const Hectares = () => {
           unite={["hectare", "hectares"]}
           filtre={searchTerm}
           onLigne={handleOpenParcelles}
+          trait={(h) => h.status === "vendu" ? MODES[modeDe(h)].trait : undefined}
           vide={searchTerm ? "Aucun hectare ne correspond à votre recherche." : "Aucun hectare pour le moment."}
           colonnes={[
             {
@@ -1159,13 +1154,17 @@ const Hectares = () => {
               },
             },
             {
-              titre: "Acheteur", tri: (h) => h.buyer_name, cacheeSurTelephone: (h) => !h.buyer_name,
-              rendu: (h) => h.status === "vendu" && h.buyer_name ? h.buyer_name : <span className="text-muted-foreground">Disponible</span>,
+              titre: "Acheteur", tri: (h) => h.buyer_name, cacheeSurTelephone: (h) => h.status !== "vendu",
+              rendu: (h) => h.status !== "vendu" ? <span className="text-muted-foreground">Disponible</span> : (
+                <>
+                  <span className="mb-1.5 block">{h.buyer_name || <Rien />}</span>
+                  <ModeModifiable type="hectare" terrain={h} nom={h.name} onFait={fetchHectares} />
+                </>
+              ),
             },
             {
               titre: "Prix (USD)", nombre: true, tri: (h) => Number(h.prix) || null,
-              rendu: (h) => Number(h.prix) > 0 ? montant(h.prix)
-                : h.status === "vendu" ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span> : <Rien />,
+              rendu: (h) => Number(h.prix) > 0 ? montant(h.prix) : <Rien />,
             },
             {
               titre: "Reste (USD)", nombre: true, tri: (h) => resteHectare(h) || null, cacheeSurTelephone: (h) => !resteHectare(h),
@@ -1462,7 +1461,7 @@ const Hectares = () => {
                             className={`
                               p-3 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between gap-2 shadow-xs hover:shadow-md hover:scale-[1.01] min-h-[110px] sm:min-h-[120px]
                               ${isVendu 
-                                ? 'bg-rose-500/10 border-rose-300 dark:border-rose-900/40 text-foreground' 
+                                ? `${MODES[modeDe(parcelle)].fond} ${MODES[modeDe(parcelle)].bord}`
                                 : 'bg-emerald-500/10 border-emerald-300 dark:border-emerald-900/40 text-foreground'}
                               ${hasDuplicateRMB ? 'ring-2 ring-red-600 ring-offset-1' : ''}
                             `}
@@ -1472,17 +1471,10 @@ const Hectares = () => {
                               <span className="font-extrabold text-sm sm:text-base text-foreground tracking-tight">
                                 Parcelle {parcelle.numero}
                               </span>
-                              <Badge
-                                variant="outline"
-                                className={`text-xs px-1.5 py-0 font-semibold ${
-                                  isVendu 
-                                    ? 'bg-rose-500/20 text-rose-700 dark:text-rose-400 border-rose-500/30' 
-                                    : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
-                                }`}
-                              >
-                                {isVendu ? 'Vendue' : 'Libre'}
-                              </Badge>
+                              {!isVendu && <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/20 px-1.5 py-0 text-xs font-semibold text-emerald-700 dark:text-emerald-400">Libre</Badge>}
                             </div>
+
+                            {isVendu && <ModeModifiable type="parcelle" terrain={parcelle} nom={`Parcelle ${parcelle.numero}`} onFait={() => fetchParcelles(parcelle.hectare_id)} />}
 
                             {/* Corps : Acheteur & Surface */}
                             <div className="space-y-1">
@@ -1543,13 +1535,14 @@ const Hectares = () => {
                           rendu: (p) => !p.rmb_number ? <Rien /> : duplicateRMBs.includes(p.rmb_number)
                             ? <Etat couleur="rouge">{p.rmb_number}, utilisé plusieurs fois</Etat> : p.rmb_number,
                         },
-                        { titre: "État", tri: (p) => p.status, rendu: (p) => p.status === "vendu" ? <Etat couleur="bleu">Vendue</Etat> : <Etat couleur="vert">Disponible</Etat> },
+                        { titre: "État", tri: (p) => p.status, rendu: (p) => p.status === "vendu" ? <ModeModifiable type="parcelle" terrain={p} nom={`Parcelle ${p.numero}`} onFait={() => fetchParcelles(p.hectare_id)} /> : <Etat couleur="vert">Disponible</Etat> },
                         { titre: "Action", action: true, rendu: (p) => <Button variant="outline" size="sm" className="h-9" onClick={() => handleParcelleClick(p.numero)}>Ouvrir</Button> },
                       ] as Colonne<any>[]}
                       lignes={displayedParcelles}
                       cle={(p) => p.id}
                       unite={["parcelle", "parcelles"]}
                       onLigne={(p) => handleParcelleClick(p.numero)}
+                      trait={(p) => p.status === "vendu" ? MODES[modeDe(p)].trait : undefined}
                       vide={parcelles.length === 0 ? "Cet hectare n'est pas découpé en parcelles." : "Aucune parcelle dans cette liste."}
                       filtre={parcelleFilter}
                     />
@@ -2139,19 +2132,8 @@ const Hectares = () => {
 
                   <div className="grid grid-cols-3 gap-2.5">
                     <div>
-                      <Label className="text-xs font-medium">Type de vente</Label>
-                      <Select
-                        value={addParcelleForm.sale_type}
-                        onValueChange={(val) => setAddParcelleForm({ ...addParcelleForm, sale_type: val })}
-                      >
-                        <SelectTrigger className="mt-1 h-8 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="normal">Normale</SelectItem>
-                          <SelectItem value="a_renseigner">À renseigner</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Label className="text-xs font-medium">Mode d'acquisition</Label>
+                      <ListeModes className=" h-8 text-xs" value={addParcelleForm.sale_type} onChange={(m) => setAddParcelleForm({ ...addParcelleForm, sale_type: m })} />
                     </div>
 
                     <div>
@@ -2185,7 +2167,7 @@ const Hectares = () => {
                     </div>
                   </div>
 
-                  {addParcelleForm.payment_type === "partiel" && addParcelleForm.sale_type !== "a_renseigner" && (
+                  {addParcelleForm.payment_type === "partiel" && (addParcelleForm.sale_type === "normal" || (addParcelleForm.sale_type === "onereux" && Number(addParcelleForm.prix) > 0)) && (
                     <div className="grid grid-cols-2 gap-3 p-2.5 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
                       <div>
                         <Label className="text-xs font-medium text-yellow-800 dark:text-yellow-300">Montant payé (USD)</Label>
@@ -2524,19 +2506,8 @@ const Hectares = () => {
 
                   <div className="grid grid-cols-3 gap-2.5">
                     <div>
-                      <Label className="text-xs font-medium">Type de vente</Label>
-                      <Select
-                        value={editParcelleInHectareForm.sale_type}
-                        onValueChange={(val) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, sale_type: val })}
-                      >
-                        <SelectTrigger className="mt-1 h-8 text-xs">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="normal">Normale</SelectItem>
-                          <SelectItem value="a_renseigner">À renseigner</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Label className="text-xs font-medium">Mode d'acquisition</Label>
+                      <ListeModes className=" h-8 text-xs" value={editParcelleInHectareForm.sale_type} onChange={(m) => setEditParcelleInHectareForm({ ...editParcelleInHectareForm, sale_type: m })} />
                     </div>
 
                     <div>
@@ -2570,7 +2541,7 @@ const Hectares = () => {
                     </div>
                   </div>
 
-                  {editParcelleInHectareForm.payment_type === "partiel" && editParcelleInHectareForm.sale_type !== "a_renseigner" && (
+                  {editParcelleInHectareForm.payment_type === "partiel" && (editParcelleInHectareForm.sale_type === "normal" || (editParcelleInHectareForm.sale_type === "onereux" && Number(editParcelleInHectareForm.prix) > 0)) && (
                     <div className="grid grid-cols-2 gap-3 p-2.5 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
                       <div>
                         <Label className="text-xs font-medium text-yellow-800 dark:text-yellow-300">Montant payé (USD)</Label>

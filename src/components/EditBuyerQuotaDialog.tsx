@@ -1,3 +1,5 @@
+import { ListeModes } from "@/components/ModeAcquisition";
+import { modeDe, typePaiement, sansPrix } from "@/lib/typeVente";
 import { afficherRmb } from "@/lib/rmbSuite";
 import { useState, useMemo, useEffect } from "react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
@@ -85,12 +87,6 @@ interface EditBuyerQuotaDialogProps {
   onSuccess?: () => void;
 }
 
-const cleanSaleType = (v?: string | null): "normal" | null => {
-  const t = (v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  if (t === "normal") return "normal";
-  return null;
-};
-
 export function EditBuyerQuotaDialog({
   open,
   onOpenChange,
@@ -176,7 +172,7 @@ export function EditBuyerQuotaDialog({
         prix: String(p.prix || 0),
         payment_type: (p.payment_type as "total" | "partiel") || "total",
         amount_paid: String(p.amount_paid || 0),
-        sale_type: p.sale_type ?? "",
+        sale_type: modeDe(p),
       };
     });
     setParcellesDrafts(initialDrafts);
@@ -249,8 +245,8 @@ export function EditBuyerQuotaDialog({
       return;
     }
 
-    const prixNum = parseFloat(draft.prix) || 0;
-    const amountPaidNum = draft.payment_type === "total" ? prixNum : parseFloat(draft.amount_paid) || 0;
+    const prixNum = draft.sale_type === "a_renseigner" ? 0 : parseFloat(draft.prix) || 0;
+    const amountPaidNum = sansPrix(draft.sale_type, prixNum) ? 0 : draft.payment_type === "total" ? prixNum : parseFloat(draft.amount_paid) || 0;
     const remainingNum = Math.max(0, prixNum - amountPaidNum);
 
     try {
@@ -263,10 +259,10 @@ export function EditBuyerQuotaDialog({
           rmb_number: draft.rmb_number.trim() || null,
           surface: surfaceNum,
           prix: prixNum,
-          payment_type: draft.payment_type,
+          payment_type: typePaiement(draft.sale_type, prixNum, draft.payment_type),
           amount_paid: amountPaidNum,
           remaining_amount: remainingNum,
-          sale_type: cleanSaleType(draft.sale_type),
+          sale_type: draft.sale_type === "a_renseigner" ? null : draft.sale_type,
         })
         .eq("id", pId);
 
@@ -378,8 +374,8 @@ export function EditBuyerQuotaDialog({
     }
 
     const targetHectare = newParcelType === "in_hectare" ? newParcelHectareId : null;
-    const prixNum = parseFloat(newParcelPrix) || 0;
-    const amountPaidNum = newParcelPaymentType === "total" ? prixNum : parseFloat(newParcelAmountPaid) || 0;
+    const prixNum = newParcelSaleType === "a_renseigner" ? 0 : parseFloat(newParcelPrix) || 0;
+    const amountPaidNum = sansPrix(newParcelSaleType, prixNum) ? 0 : newParcelPaymentType === "total" ? prixNum : parseFloat(newParcelAmountPaid) || 0;
     const remainingNum = Math.max(0, prixNum - amountPaidNum);
 
     try {
@@ -409,9 +405,9 @@ export function EditBuyerQuotaDialog({
           buyer_territoire: acheteur.buyer_territoire,
           buyer_province: acheteur.buyer_province,
           purchase_type: "parcelle",
-          sale_type: cleanSaleType(newParcelSaleType),
+          sale_type: newParcelSaleType === "a_renseigner" ? null : newParcelSaleType,
           prix: prixNum,
-          payment_type: newParcelPaymentType,
+          payment_type: typePaiement(newParcelSaleType, prixNum, newParcelPaymentType),
           amount_paid: amountPaidNum,
           remaining_amount: remainingNum,
           sale_date: new Date().toISOString(),
@@ -534,7 +530,7 @@ export function EditBuyerQuotaDialog({
                     prix: String(p.prix || 0),
                     payment_type: (p.payment_type as any) || "total",
                     amount_paid: String(p.amount_paid || 0),
-                    sale_type: p.sale_type || "normal",
+                    sale_type: modeDe(p),
                   };
                   const surfNum = parseFloat(draft.surface) || 600;
                   const calculatedQuotas = Math.max(1, Math.ceil(surfNum / 600));
@@ -661,7 +657,12 @@ export function EditBuyerQuotaDialog({
                       </div>
 
                       {/* Modalités financières pour cette parcelle */}
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-border/40">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-border/40">
+                        <div>
+                          <Label className="text-xs font-medium">Mode d'acquisition</Label>
+                          <ListeModes className="h-8 text-xs" value={draft.sale_type} onChange={(m) => updateDraft(p.id, "sale_type", m)} />
+                        </div>
+
                         <div>
                           <Label className="text-xs font-medium">Prix convenu (USD)</Label>
                           <Input
@@ -906,7 +907,12 @@ export function EditBuyerQuotaDialog({
                 </div>
 
                 {/* Modalités financières */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-border/50">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/50">
+                  <div>
+                    <Label className="text-xs font-medium">Mode d'acquisition</Label>
+                    <ListeModes className="h-9 text-xs" value={newParcelSaleType} onChange={setNewParcelSaleType} />
+                  </div>
+
                   <div>
                     <Label className="text-xs font-medium">Prix (USD)</Label>
                     <Input

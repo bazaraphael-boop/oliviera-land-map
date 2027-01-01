@@ -1,3 +1,4 @@
+import { ModeModifiable } from "@/components/ModeAcquisition";
 import { Chiffres } from "@/components/Chiffres";
 import { afficherRmb } from "@/lib/rmbSuite";
 import { useState, useEffect } from "react";
@@ -324,7 +325,6 @@ export function BuyerDetailsDialog({
                     ...acheteur.parcelles.map((p) => ({ ...p, nom: p.numero, taille: `${Number(p.surface || 600).toLocaleString("fr-FR")} m²`, lieu: p.hectares?.name || "Parcelle seule" })),
                   ].map((t) => {
                     const rmb = afficherRmb(t.rmb_number);
-                    const aRenseigner = t.sale_type === "a_renseigner" || !t.sale_type;
                     const reste = Number(t.remaining_amount || 0);
                     return (
                       <li key={t.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 py-3 text-sm first:pt-0 last:pb-0">
@@ -335,9 +335,8 @@ export function BuyerDetailsDialog({
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="font-medium tabular-nums">
-                            {aRenseigner && !Number(t.prix) ? <span className="text-amber-700 dark:text-amber-400">Prix à renseigner</span> : `${Number(t.prix || 0).toLocaleString("fr-FR")} USD`}
-                          </p>
+                          <ModeModifiable type={"numero" in t ? "parcelle" : "hectare"} terrain={t} nom={`${t.nom}, ${acheteur.buyer_name}`} onFait={() => onDocumentsUpdated?.()} />
+                          {Number(t.prix) > 0 && <p className="mt-1 font-medium tabular-nums">{Number(t.prix).toLocaleString("fr-FR")} USD</p>}
                           {reste > 0 && <p className="font-medium tabular-nums text-destructive">Reste {reste.toLocaleString("fr-FR")} USD</p>}
                         </div>
                       </li>

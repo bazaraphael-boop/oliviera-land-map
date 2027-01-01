@@ -30,6 +30,8 @@ interface Props<T> {
   unite: [un: string, plusieurs: string];
   vide: ReactNode;
   onLigne?: (ligne: T) => void;
+  /** Trait de couleur au bord de la ligne : le mode d'acquisition du terrain. */
+  trait?: (ligne: T) => string | undefined;
   /** Ligne qui demande une correction. */
   alerte?: (ligne: T) => boolean;
   selection?: { choisie: (ligne: T) => boolean; basculer: (ligne: T) => void; libelle: (ligne: T) => string };
@@ -48,7 +50,7 @@ const comparer = (a: string | number | null | undefined, b: string | number | nu
 
 /** Le tableau de toute l'application : mêmes titres, mêmes hauteurs, mêmes gestes partout. */
 export function Tableau<T>({
-  nom, colonnes, lignes, cle, unite, vide, onLigne, alerte, selection, parPage = 50, filtre = "",
+  nom, colonnes, lignes, cle, unite, vide, onLigne, trait, alerte, selection, parPage = 50, filtre = "",
 }: Props<T>) {
   const telephone = useIsMobile();
   const [tri, setTri] = useState<{ colonne: number; descendant: boolean } | null>(null);
@@ -98,7 +100,7 @@ export function Tableau<T>({
       {telephone ? (
         <ul aria-label={nom} className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {visibles.map((l) => (
-            <li key={cle(l)} {...(onLigne && clicLigne(l))} className={cn("px-4 py-3.5 text-sm", onLigne && "cursor-pointer active:bg-muted/50", teinte(l))}>
+            <li key={cle(l)} {...(onLigne && clicLigne(l))} className={cn("px-4 py-3.5 text-sm", onLigne && "cursor-pointer active:bg-muted/50", teinte(l), trait?.(l))}>
               <div className="flex items-start gap-3">
                 {selection && <span className="mt-0.5">{caseACocher(l)}</span>}
                 <div className="min-w-0 flex-1 text-base">{titre.rendu(l)}</div>
@@ -148,9 +150,9 @@ export function Tableau<T>({
                 <tr key={cle(l)} {...(onLigne && { ...clicLigne(l), tabIndex: 0, onKeyDown: clavier(l) })}
                   className={cn("transition-colors hover:bg-muted/50 focus-visible:bg-muted focus-visible:outline-none",
                     onLigne && "cursor-pointer", teinte(l))}>
-                  {selection && <td className="w-10 pl-4 align-middle">{caseACocher(l)}</td>}
-                  {colonnes.map((c) => (
-                    <td key={c.titre} className={cn("px-4 py-3 align-middle", c.nombre && "whitespace-nowrap text-right tabular-nums", c.action && "text-right", c.className)}>
+                  {selection && <td className={cn("w-10 pl-4 align-middle", trait?.(l))}>{caseACocher(l)}</td>}
+                  {colonnes.map((c, i) => (
+                    <td key={c.titre} className={cn(!selection && i === 0 && trait?.(l), "px-4 py-3 align-middle", c.nombre && "whitespace-nowrap text-right tabular-nums", c.action && "text-right", c.className)}>
                       {c.action ? <div className="flex items-center justify-end gap-1">{c.rendu(l)}</div> : c.rendu(l)}
                     </td>
                   ))}

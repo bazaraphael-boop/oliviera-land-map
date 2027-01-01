@@ -1,4 +1,5 @@
-import { lireVentes } from "@/lib/typeVente";
+import { MODES, PastilleMode } from "@/components/ModeAcquisition";
+import { lireVentes, modeDe, typePaiement, sansPrix, type Mode } from "@/lib/typeVente";
 import { useEffect, useState, useMemo, useDeferredValue } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -808,7 +809,7 @@ const Acheteurs = () => {
         }
 
         const prix = isARenseigner ? 0 : (newBuyerForm.prix ? parseFloat(newBuyerForm.prix) : (selectedItem.prix || 0));
-        const amountPaid = isARenseigner ? 0 : (newBuyerForm.payment_type === "total" 
+        const amountPaid = sansPrix(newBuyerForm.sale_type, prix) ? 0 : (newBuyerForm.payment_type === "total" 
           ? prix 
           : Number(newBuyerForm.amount_paid));
         const remainingAmount = isARenseigner ? 0 : (prix - amountPaid);
@@ -834,7 +835,7 @@ const Acheteurs = () => {
           sale_date: isARenseigner ? null : new Date().toISOString(),
           sale_type: isARenseigner ? null : newBuyerForm.sale_type,
           purchase_type: newBuyerForm.purchase_type,
-          payment_type: isARenseigner ? "total" : newBuyerForm.payment_type,
+          payment_type: typePaiement(newBuyerForm.sale_type, prix, newBuyerForm.payment_type),
           amount_paid: amountPaid,
           remaining_amount: remainingAmount,
           rmb_number: newBuyerForm.rmb_number || null,
@@ -861,7 +862,7 @@ const Acheteurs = () => {
         // Calculer le prix total
         const prixTotal = selectedParcelles.reduce((sum, p) => sum + (p.prix || 0), 0);
         const prix = isARenseigner ? 0 : (newBuyerForm.prix ? parseFloat(newBuyerForm.prix) : prixTotal);
-        const amountPaid = isARenseigner ? 0 : (newBuyerForm.payment_type === "total" 
+        const amountPaid = sansPrix(newBuyerForm.sale_type, prix) ? 0 : (newBuyerForm.payment_type === "total" 
           ? prix 
           : Number(newBuyerForm.amount_paid));
         const remainingAmount = isARenseigner ? 0 : (prix - amountPaid);
@@ -897,7 +898,7 @@ const Acheteurs = () => {
             sale_date: isARenseigner ? null : new Date().toISOString(),
             sale_type: isARenseigner ? null : newBuyerForm.sale_type,
             purchase_type: newBuyerForm.purchase_type,
-            payment_type: isARenseigner ? "total" : newBuyerForm.payment_type,
+            payment_type: typePaiement(newBuyerForm.sale_type, prix, newBuyerForm.payment_type),
             amount_paid: amountPaid / selectedParcelles.length,
             remaining_amount: remainingAmount / selectedParcelles.length,
             rmb_number: newBuyerForm.rmb_number || null,
@@ -1463,6 +1464,12 @@ const Acheteurs = () => {
   };
 
   const aRenseigner = (a: Acheteur) => [...a.parcelles, ...a.hectares].filter((t: any) => t.sale_type === "a_renseigner" || !t.sale_type).length;
+  /** Modes d'acquisition de l'acheteur, du plus fréquent au plus rare. */
+  const modesDe = (a: Acheteur) => {
+    const n = new Map<Mode, number>();
+    for (const t of [...a.parcelles, ...a.hectares]) n.set(modeDe(t), (n.get(modeDe(t)) ?? 0) + 1);
+    return [...n].sort((x, y) => y[1] - x[1]);
+  };
   const numeros = (a: Acheteur) => [
     ...a.parcelles.map((p) => p.rmb_number || p.numero),
     ...a.hectares.map((h) => h.rmb_number || h.name),
@@ -1489,6 +1496,15 @@ const Acheteurs = () => {
           </>
         );
       },
+    },
+    {
+      titre: "Acquisition",
+      tri: (a) => modesDe(a).map(([m]) => MODES[m].nom).join(),
+      rendu: (a) => (
+        <span className="inline-flex flex-wrap gap-1">
+          {modesDe(a).map(([m, n], _, tous) => <PastilleMode key={m} mode={m}>{MODES[m].nom}{tous.length > 1 && ` (${n})`}</PastilleMode>)}
+        </span>
+      ),
     },
     {
       titre: "Payé (USD)", nombre: true,
@@ -1712,6 +1728,7 @@ const Acheteurs = () => {
             cle={(a) => a.id}
             unite={["acheteur", "acheteurs"]}
             onLigne={handleShowDetails}
+            trait={(a) => { const m = modesDe(a); return m.length === 1 ? MODES[m[0][0]].trait : undefined; }}
             vide="Aucun acheteur ne correspond à votre recherche."
             filtre={`${docFilter}${searchTerm}`}
           />

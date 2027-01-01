@@ -1,3 +1,5 @@
+import { MODES } from "@/components/ModeAcquisition";
+import { modeDe } from "@/lib/typeVente";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -126,7 +128,7 @@ export function BuyerCard({
         return {
           label: p.rmb_number || p.numero,
           extra: n > 1 ? `${n} p.` : null,
-          pending: isItemPending(p),
+          mode: modeDe(p),
         };
       }),
     ...acheteur.hectares
@@ -134,7 +136,7 @@ export function BuyerCard({
       .map((h) => ({
         label: h.rmb_number || h.name,
         extra: `${Number(h.surface || 1)} ha`,
-        pending: isItemPending(h),
+        mode: modeDe(h),
       })),
   ];
   const visibleLots = lots.slice(0, MAX_VISIBLE_LOTS);
@@ -193,9 +195,8 @@ export function BuyerCard({
                 {visibleLots.map((l, i) => (
                   <span
                     key={i}
-                    className={`px-1.5 py-0.5 rounded bg-muted font-mono text-xs ${
-                      l.pending ? "text-amber-700 dark:text-amber-400" : "text-foreground/80"
-                    }`}
+                    title={MODES[l.mode].nom}
+                    className={`px-1.5 py-0.5 rounded font-mono text-xs ${MODES[l.mode].fond}`}
                   >
                     {l.label}
                     {l.extra && <span className="opacity-60"> · {l.extra}</span>}

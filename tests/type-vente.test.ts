@@ -1,14 +1,27 @@
 import { expect, test } from "bun:test";
-import { lireVentes } from "../src/lib/typeVente";
+import { lireVentes, modeDe, typePaiement } from "../src/lib/typeVente";
+
+const lu = (v: Parameters<typeof lireVentes>[0] extends (infer T)[] | null | undefined ? T : never) => lireVentes([v])[0];
 
 test("une ancienne vente gratuite redevient à renseigner et garde son titulaire", () => {
-  const [v] = lireVentes([{ id: "1", sale_type: "onereux", status: "vendu", buyer_name: "MBUMBA JEANNE", rmb_number: "RMB 012", prix: 450, amount_paid: 450 }]);
-  expect(v).toMatchObject({ sale_type: "a_renseigner", buyer_name: "MBUMBA JEANNE", rmb_number: "RMB 012", prix: 0, amount_paid: 0 });
-  expect(lireVentes([{ sale_type: "Onéreux", status: "vendu" }])[0].sale_type).toBe("a_renseigner");
+  expect(lu({ sale_type: "onereux", payment_type: "total", status: "vendu", buyer_name: "MBUMBA JEANNE", prix: 0 }))
+    .toMatchObject({ sale_type: "a_renseigner", buyer_name: "MBUMBA JEANNE" });
 });
-test("les autres ventes et les terrains libres ne changent pas de prix", () => {
+test("un terrain choisi à titre onéreux le reste, avec ou sans prix", () => {
+  const enregistre = (prix: number) => ({ sale_type: "onereux", status: "vendu", buyer_name: "A", prix, payment_type: typePaiement("onereux", prix, "total") });
+  expect(modeDe(lu(enregistre(0)))).toBe("onereux");
+  expect(modeDe(lu(enregistre(900)))).toBe("onereux");
+});
+test("le type de paiement suit le mode", () => {
+  expect(typePaiement("normal", 0, "partiel")).toBe("partiel");
+  expect(typePaiement("onereux", 500, "partiel")).toBe("partiel");
+  expect(typePaiement("onereux", 0, "partiel")).toBeNull();
+  expect(typePaiement("a_renseigner", 0, "partiel")).toBe("total");
+});
+test("les autres ventes et les terrains libres ne changent pas", () => {
   const normale = { sale_type: "normal", status: "vendu", buyer_name: "A", prix: 900 };
-  expect(lireVentes([normale])[0]).toBe(normale);
-  expect(lireVentes([{ sale_type: "onereux", status: "disponible", buyer_name: null, prix: 500 }])[0]).toMatchObject({ sale_type: null, prix: 500 });
+  expect(lu(normale)).toBe(normale);
+  expect(lu({ sale_type: "onereux", status: "disponible", buyer_name: null, prix: 500 })).toMatchObject({ sale_type: null, prix: 500 });
+  expect(modeDe({ sale_type: null })).toBe("a_renseigner");
   expect(lireVentes(null)).toEqual([]);
 });

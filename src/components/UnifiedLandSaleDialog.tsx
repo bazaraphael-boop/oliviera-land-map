@@ -1,3 +1,5 @@
+import { ChoixMode } from "@/components/ModeAcquisition";
+import { typePaiement, sansPrix, type Mode } from "@/lib/typeVente";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   Dialog,
@@ -133,7 +135,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
   const [existingBuyerMode, setExistingBuyerMode] = useState<"keep_rmb" | "new_rmb">("keep_rmb");
 
   // Vente et modalités financières
-  const [saleType, setSaleType] = useState<"normal" | "a_renseigner">("normal");
+  const [saleType, setSaleType] = useState<Mode>("normal");
   const [prix, setPrix] = useState<string>("");
   const [paymentType, setPaymentType] = useState<"total" | "partiel">("total");
   const [amountPaid, setAmountPaid] = useState<string>("");
@@ -566,7 +568,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
     const isARenseigner = saleType === "a_renseigner";
 
     const parsedPrix = isARenseigner ? 0 : (parseFloat(prix) || 0);
-    const parsedAmountPaid = isARenseigner
+    const parsedAmountPaid = sansPrix(saleType, parsedPrix)
       ? 0
       : paymentType === "total"
       ? parsedPrix
@@ -617,7 +619,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
           sale_type: isARenseigner ? null : saleType,
           purchase_type: purchaseType,
           prix: parsedPrix,
-          payment_type: isARenseigner ? "total" : paymentType,
+          payment_type: typePaiement(saleType, parsedPrix, paymentType),
           amount_paid: parsedAmountPaid,
           remaining_amount: parsedRemaining,
           sale_date: isARenseigner ? null : new Date().toISOString(),
@@ -666,7 +668,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
           sale_type: isARenseigner ? null : saleType,
           purchase_type: "parcelle",
           prix: parsedPrix,
-          payment_type: isARenseigner ? "total" : paymentType,
+          payment_type: typePaiement(saleType, parsedPrix, paymentType),
           amount_paid: parsedAmountPaid,
           remaining_amount: parsedRemaining,
           merged_group_id: finalMergeGroupId,
@@ -1362,21 +1364,10 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
           <div className="space-y-3 pt-2 border-t border-border">
             <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
               <DollarSign className="w-3.5 h-3.5 text-primary" />
-              3. Modalités de vente
+              3. Mode d'acquisition et paiement
             </Label>
 
-            <div>
-              <Label className="text-xs font-medium">Type de vente *</Label>
-              <Select value={saleType} onValueChange={(val: any) => setSaleType(val)}>
-                <SelectTrigger className="mt-1 h-9 text-xs sm:text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="normal">Vente normale (avec prix & paiements)</SelectItem>
-                  <SelectItem value="a_renseigner">À renseigner (modalités à venir)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <ChoixMode value={saleType} onChange={setSaleType} />
 
             {saleType === "a_renseigner" ? (
               <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl flex items-start gap-2.5 text-amber-800 dark:text-amber-300">
@@ -1392,7 +1383,7 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
               <div className="space-y-3 p-3 bg-muted/20 border border-border rounded-xl">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <Label className="text-xs font-medium">Prix total (USD) *</Label>
+                    <Label className="text-xs font-medium">{saleType === "onereux" ? "Prix ou valeur (USD), facultatif" : "Prix total (USD) *"}</Label>
                     <Input
                       type="number"
                       step="0.01"
@@ -1400,11 +1391,11 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                       onChange={(e) => setPrix(e.target.value)}
                       placeholder="Ex: 5000"
                       className="mt-1 h-9 text-xs sm:text-sm"
-                      required
+                      required={saleType === "normal"}
                     />
                   </div>
 
-                  <div>
+                  {(saleType === "normal" || Number(prix) > 0) && <div>
                     <Label className="text-xs font-medium">Type de versement *</Label>
                     <Select value={paymentType} onValueChange={(val: any) => setPaymentType(val)}>
                       <SelectTrigger className="mt-1 h-9 text-xs sm:text-sm">
@@ -1415,10 +1406,10 @@ export const UnifiedLandSaleDialog: React.FC<UnifiedLandSaleDialogProps> = ({
                         <SelectItem value="partiel">Paiement par acompte</SelectItem>
                       </SelectContent>
                     </Select>
-                  </div>
+                  </div>}
                 </div>
 
-                {paymentType === "partiel" && (
+                {paymentType === "partiel" && (saleType === "normal" || Number(prix) > 0) && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div>
                       <Label className="text-xs font-medium">Acompte versé (USD)</Label>

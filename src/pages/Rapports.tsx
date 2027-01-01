@@ -1,4 +1,5 @@
-import { lireVentes } from "@/lib/typeVente";
+import { ListeModes, ModeModifiable, MODES } from "@/components/ModeAcquisition";
+import { lireVentes, modeDe, typePaiement, sansPrix, type Mode } from "@/lib/typeVente";
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -137,7 +138,7 @@ const Rapports = () => {
     newNumero: "",
     surface: 600,
     prix: 0,
-    saleType: "normal" as "normal" | "a_renseigner",
+    saleType: "normal" as Mode,
     paymentType: "total" as "total" | "partiel",
     amountPaid: 0,
     saleDate: new Date().toISOString().split("T")[0],
@@ -216,7 +217,10 @@ const Rapports = () => {
         return isARenseigner;
       }
       
+      if (selectedSaleType === "onereux") return item.sale_type === "onereux";
       if (isARenseigner) return false;
+      // À titre onéreux sans prix : rien à payer, donc ni payé ni impayé.
+      if (item.sale_type === "onereux" && !(Number(item.prix) > 0)) return false;
       
       const price = Number(item.prix || 0);
       const paid = Number(item.amount_paid || 0);
@@ -696,7 +700,7 @@ const Rapports = () => {
     const rmbTarget = selectedMissingEntry.rmbFormatted;
     const isARenseigner = missingForm.saleType === "a_renseigner";
     const prix = isARenseigner ? 0 : Number(missingForm.prix || 0);
-    const amountPaid = isARenseigner
+    const amountPaid = sansPrix(missingForm.saleType, prix)
       ? 0
       : missingForm.paymentType === "total"
       ? prix
@@ -706,7 +710,7 @@ const Rapports = () => {
       : missingForm.paymentType === "partiel"
       ? Math.max(0, prix - amountPaid)
       : 0;
-    const paymentType = isARenseigner ? "total" : missingForm.paymentType;
+    const paymentType = typePaiement(missingForm.saleType, prix, missingForm.paymentType);
     const saleDate = isARenseigner
       ? null
       : missingForm.saleDate ? new Date(missingForm.saleDate).toISOString() : new Date().toISOString();
@@ -1078,7 +1082,7 @@ const Rapports = () => {
       pdf.text(`Date: ${new Date().toLocaleDateString('fr-FR')}`, 105, yPos, { align: "center" });
       yPos += 5;
       const periodLabel = selectedMonth ? `Période : ${selectedMonth}` : "Période : Toutes";
-      const filterLabel = `Filtre : ${selectedSaleType === "all" ? "Toutes les transactions" : selectedSaleType === "a_renseigner" ? "À renseigner" : selectedSaleType === "total" ? "Payé totalement" : selectedSaleType === "partiel" ? "Payé partiellement" : "Impayé"}`;
+      const filterLabel = `Filtre : ${selectedSaleType === "all" ? "Toutes les transactions" : selectedSaleType === "a_renseigner" ? "À renseigner" : selectedSaleType === "onereux" ? "À titre onéreux" : selectedSaleType === "total" ? "Payé totalement" : selectedSaleType === "partiel" ? "Payé partiellement" : "Impayé"}`;
       pdf.text(`${periodLabel} | ${filterLabel}`, 105, yPos, { align: "center" });
       yPos += 15;
       
@@ -1317,7 +1321,7 @@ const Rapports = () => {
           name: p.buyer_name || "N/A",
           phone: p.buyer_phone || "N/A",
           email: p.buyer_email || "N/A",
-          type: p.sale_type === "a_renseigner" || !p.sale_type ? "À renseigner" : "Parcelle",
+          type: p.sale_type === "normal" ? "Parcelle" : MODES[modeDe(p)].nom,
           property: `${(p.hectares as any)?.name || "N/A"} - ${p.numero}`,
           prix: Number(p.prix || 0),
           amount: (p.payment_type === 'partiel' ? Number(p.amount_paid || 0) : Number(p.prix || 0))
@@ -1330,7 +1334,7 @@ const Rapports = () => {
           name: h.buyer_name || "N/A",
           phone: h.buyer_phone || "N/A",
           email: h.buyer_email || "N/A",
-          type: h.sale_type === "a_renseigner" || !h.sale_type ? "À renseigner" : "Hectare",
+          type: h.sale_type === "normal" ? "Hectare" : MODES[modeDe(h)].nom,
           property: h.name,
           prix: Number(h.prix || 0),
           amount: (h.payment_type === 'partiel' ? Number(h.amount_paid || 0) : Number(h.prix || 0))
@@ -1530,10 +1534,10 @@ const Rapports = () => {
           pdf.text(p.numero.substring(0, 12), 22, yPos + 5.5);
           pdf.text(((p.hectares as any)?.name || "N/A").substring(0, 10), 52, yPos + 5.5);
           pdf.text((p.buyer_name || "N/A").substring(0, 14), 77, yPos + 5.5);
-          if (p.sale_type === "a_renseigner") {
+          if (p.sale_type !== "normal") {
             pdf.setFont("helvetica", "italic");
             pdf.setTextColor(150, 100, 20);
-            pdf.text("À renseigner", 112, yPos + 5.5);
+            pdf.text(MODES[modeDe(p)].nom, 112, yPos + 5.5);
             pdf.setTextColor(0, 0, 0);
             pdf.setFont("helvetica", "normal");
             pdf.text(Number(p.prix) > 0 ? formatPrice(Number(p.prix)) : "-", 137, yPos + 5.5);
@@ -1581,10 +1585,10 @@ const Rapports = () => {
           pdf.setFont("helvetica", "normal");
           pdf.text(h.name.substring(0, 16), 22, yPos + 5.5);
           pdf.text((h.buyer_name || "N/A").substring(0, 14), 62, yPos + 5.5);
-          if (h.sale_type === "a_renseigner") {
+          if (h.sale_type !== "normal") {
             pdf.setFont("helvetica", "italic");
             pdf.setTextColor(150, 100, 20);
-            pdf.text("À renseigner", 97, yPos + 5.5);
+            pdf.text(MODES[modeDe(h)].nom, 97, yPos + 5.5);
             pdf.setTextColor(0, 0, 0);
             pdf.setFont("helvetica", "normal");
             pdf.text(Number(h.prix) > 0 ? formatPrice(Number(h.prix)) : "-", 122, yPos + 5.5);
@@ -1616,9 +1620,8 @@ const Rapports = () => {
     }
   };
 
-  const estARenseigner = (v: any) => v.sale_type === "a_renseigner" || !v.sale_type;
   const resteDu = (v: any) => (Math.max(0, Number(v.prix || 0) - Number(v.amount_paid || 0)));
-  const sansMontant = (v: any) => estARenseigner(v) && !Number(v.prix);
+  const sansMontant = (v: any) => v.sale_type !== "normal" && !Number(v.prix);
   const ouvrirDoublon = (rmb: string) => {
     const trouve = duplicatesOf(rmb);
     if (trouve) handleOpenDuplicateModal({ rmbFormatted: trouve[0], items: trouve[1] });
@@ -1642,12 +1645,8 @@ const Rapports = () => {
     },
     { titre: "Acheteur", tri: (v) => v.buyer_name, rendu: (v) => v.buyer_name || <Rien /> },
     {
-      titre: "Paiement",
-      tri: (v) => (estARenseigner(v) ? "À renseigner" : resteDu(v) > 0 ? "Reste à payer" : "Payé"),
-      rendu: (v) =>
-        estARenseigner(v) ? <Etat couleur="orange">À renseigner</Etat>
-          : resteDu(v) > 0 ? <Etat couleur="rouge">Reste à payer</Etat>
-          : <Etat couleur="vert">Payé</Etat>,
+      titre: "Acquisition", tri: (v) => MODES[modeDe(v)].nom,
+      rendu: (v) => <ModeModifiable type={activeTab === "parcelles" ? "parcelle" : "hectare"} terrain={v} nom={`${v.numero ?? v.name}, ${v.buyer_name ?? ""}`} onFait={loadStats} />,
     },
     { titre: "Prix (USD)", nombre: true, tri: (v) => (sansMontant(v) ? null : Number(v.prix || 0)), cacheeSurTelephone: sansMontant, rendu: (v) => (sansMontant(v) ? <Rien /> : montant(v.prix)) },
     { titre: "Payé (USD)", nombre: true, tri: (v) => (sansMontant(v) ? null : Number(v.amount_paid || 0)), cacheeSurTelephone: sansMontant, rendu: (v) => (sansMontant(v) ? <Rien /> : montant(v.amount_paid)) },
@@ -1833,6 +1832,7 @@ const Rapports = () => {
                 <option value="total">Payé totalement</option>
                 <option value="partiel">Payé partiellement</option>
                 <option value="impaye">Impayé</option>
+                <option value="onereux">À titre onéreux</option>
                 <option value="a_renseigner">À renseigner</option>
               </select>
 
@@ -2085,6 +2085,7 @@ const Rapports = () => {
               lignes={activeTab === "parcelles" ? soldParcellesList : soldHectaresList}
               cle={(v) => v.id}
               unite={["vente", "ventes"]}
+              trait={(v) => MODES[modeDe(v)].trait}
               alerte={(v) => Boolean(v.rmb_number && duplicatesOf(v.rmb_number))}
               vide={activeTab === "parcelles" ? "Aucune parcelle vendue pour ces critères." : "Aucun hectare vendu pour ces critères."}
               filtre={`${selectedMonth}${selectedSaleType}`}
@@ -3172,26 +3173,10 @@ const Rapports = () => {
 
                 <div className={`grid grid-cols-1 ${missingForm.saleType === "a_renseigner" ? "sm:grid-cols-1" : "sm:grid-cols-2 md:grid-cols-4"} gap-3`}>
                   <div>
-                    <Label className="text-xs">Type de vente</Label>
-                    <Select
-                      value={missingForm.saleType}
-                      onValueChange={(val: "normal" | "a_renseigner") =>
-                        setMissingForm((prev) => ({
-                          ...prev,
-                          saleType: val,
-                          prix: val === "a_renseigner" ? 0 : prev.prix,
-                          amountPaid: val === "a_renseigner" ? 0 : prev.amountPaid,
-                        }))
-                      }
-                    >
-                      <SelectTrigger className="mt-1 h-8 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="normal">Normale (payante)</SelectItem>
-                        <SelectItem value="a_renseigner">À renseigner</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Label className="text-xs">Mode d'acquisition</Label>
+                    <ListeModes className="h-8 text-xs" value={missingForm.saleType} onChange={(m) => setMissingForm((prev) => ({
+                      ...prev, saleType: m, ...(m === "a_renseigner" && { prix: 0, amountPaid: 0 }),
+                    }))} />
                   </div>
 
                   {missingForm.saleType !== "a_renseigner" && (
@@ -3268,7 +3253,7 @@ const Rapports = () => {
                 )}
 
                 {/* Si paiement partiel */}
-                {missingForm.paymentType === "partiel" && missingForm.saleType !== "a_renseigner" && (
+                {missingForm.paymentType === "partiel" && (missingForm.saleType === "normal" || missingForm.prix > 0) && missingForm.saleType !== "a_renseigner" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-border/60">
                     <div>
                       <Label className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
