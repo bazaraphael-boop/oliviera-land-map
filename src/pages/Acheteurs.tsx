@@ -36,7 +36,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { BuyerCard } from "@/components/BuyerCard";
+import { BuyerActions, BuyerCard } from "@/components/BuyerCard";
+import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { BuyerStatsCards } from "@/components/BuyerStatsCards";
 import { BuyerDetailsDialog } from "@/components/BuyerDetailsDialog";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
@@ -127,7 +128,7 @@ const Acheteurs = () => {
   const [buyerForQuota, setBuyerForQuota] = useState<Acheteur | null>(null);
   const [showDeleteBuyerDialog, setShowDeleteBuyerDialog] = useState(false);
   const [buyerForDelete, setBuyerForDelete] = useState<Acheteur | null>(null);
-  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("table");
   // Filtre par statut des documents et ventes ("all" | "missing" | "with" | "pending_sale")
   const [docFilter, setDocFilter] = useState<"all" | "missing" | "with" | "pending_sale">("all");
 
@@ -1452,6 +1453,79 @@ const Acheteurs = () => {
     );
   }
 
+  const ouvrirCoordonnees = (acheteur: Acheteur) => {
+    setSelectedAcheteur(acheteur);
+    setEditBuyerForm({
+      buyer_name: acheteur.buyer_name,
+      buyer_phone: acheteur.buyer_phone || "",
+      buyer_email: acheteur.buyer_email || "",
+    });
+    setShowEditBuyerDialog(true);
+  };
+
+  const aRenseigner = (a: Acheteur) => [...a.parcelles, ...a.hectares].filter((t: any) => t.sale_type === "a_renseigner" || !t.sale_type).length;
+  const numeros = (a: Acheteur) => [
+    ...a.parcelles.map((p) => p.rmb_number || p.numero),
+    ...a.hectares.map((h) => h.rmb_number || h.name),
+  ].filter(Boolean) as string[];
+  const colonnesAcheteurs: Colonne<Acheteur>[] = [
+    { titre: "Acheteur", tri: (a) => a.buyer_name, rendu: (a) => <Principal detail={a.buyer_phone || a.buyer_email}>{a.buyer_name}</Principal> },
+    {
+      titre: "Terrains",
+      tri: (a) => a.parcelles.length + a.hectares.length,
+      rendu: (a) => {
+        const liste = numeros(a);
+        const quantite = [
+          a.nombreParcelles > 0 ? `${a.nombreParcelles} parcelle${a.nombreParcelles > 1 ? "s" : ""}` : null,
+          a.nombreHectares > 0 ? `${a.nombreHectares.toLocaleString("fr-FR")} ha` : null,
+        ].filter(Boolean).join(" et ");
+        return (
+          <>
+            <span className="block">{quantite || <Rien />}</span>
+            {liste.length > 0 && (
+              <span className="mt-0.5 block text-muted-foreground" title={liste.join(", ")}>
+                {liste.slice(0, 2).join(", ")}{liste.length > 2 && ` et ${liste.length - 2} autre${liste.length > 3 ? "s" : ""}`}
+              </span>
+            )}
+          </>
+        );
+      },
+    },
+    {
+      titre: "Payé (USD)", nombre: true,
+      tri: (a) => a.totalAchat || null,
+      cacheeSurTelephone: (a) => !a.totalAchat,
+      rendu: (a) => (a.totalAchat ? <span className="font-semibold">{montant(a.totalAchat)}</span> : <Rien />),
+    },
+    {
+      titre: "À compléter",
+      tri: (a) => (a.has_documents ? 0 : 2) + (aRenseigner(a) ? 1 : 0),
+      rendu: (a) => (
+        <span className="inline-flex flex-col gap-1">
+          {!a.has_documents && <Etat couleur="rouge">Document manquant</Etat>}
+          {aRenseigner(a) > 0 && <Etat couleur="orange">Prix à renseigner</Etat>}
+          {a.has_documents && aRenseigner(a) === 0 && <Etat couleur="vert">Dossier complet</Etat>}
+        </span>
+      ),
+    },
+    {
+      titre: "Date", className: "whitespace-nowrap",
+      tri: (a) => a.latest_date || a.first_date,
+      cacheeSurTelephone: (a) => !(a.latest_date || a.first_date),
+      rendu: (a) => (a.latest_date || a.first_date ? formatDateDisplay(a.latest_date || a.first_date) : <Rien />),
+    },
+    {
+      titre: "Actions", action: true,
+      rendu: (a) => (
+        <>
+          <Button variant="outline" size="sm" className="h-9" onClick={() => handleShowDetails(a)}>Ouvrir</Button>
+          <BuyerActions acheteur={a} onEdit={() => ouvrirCoordonnees(a)} onTogglePaperForm={() => handleTogglePaperForm(a)}
+            onEditQuota={() => handleOpenEditQuota(a)} onDelete={() => handleOpenDelete(a)} />
+        </>
+      ),
+    },
+  ];
+
   return (
     <div className="flex min-h-screen bg-background">
       <DashboardSidebar />
@@ -1477,30 +1551,32 @@ const Acheteurs = () => {
 
           <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
             {/* Switch vue cartes / tableau */}
-            <div className="flex shrink-0 items-center border border-border rounded-lg overflow-hidden">
+            <div className="hidden sm:flex shrink-0 items-center border border-border rounded-lg overflow-hidden">
               <button
                 type="button"
+                aria-label="Afficher en cartes" title="Cartes" aria-pressed={viewMode === "cards"}
                 onClick={() => setViewMode("cards")}
-                className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-1.5 h-11 px-3 text-xs font-medium transition-colors ${
                   viewMode === "cards"
                     ? "bg-primary text-primary-foreground"
                     : "bg-background text-muted-foreground hover:bg-muted"
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Cartes</span>
+                <span className="hidden 2xl:inline">Cartes</span>
               </button>
               <button
                 type="button"
+                aria-label="Afficher en tableau" title="Tableau" aria-pressed={viewMode === "table"}
                 onClick={() => setViewMode("table")}
-                className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-colors ${
+                className={`flex items-center gap-1.5 h-11 px-3 text-xs font-medium transition-colors ${
                   viewMode === "table"
                     ? "bg-primary text-primary-foreground"
                     : "bg-background text-muted-foreground hover:bg-muted"
                 }`}
               >
                 <LayoutList className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Tableau</span>
+                <span className="hidden 2xl:inline">Tableau</span>
               </button>
             </div>
 
@@ -1581,15 +1657,7 @@ const Acheteurs = () => {
                   key={acheteur.id}
                   acheteur={acheteur}
                   onShowDetails={() => handleShowDetails(acheteur)}
-                  onEdit={() => {
-                    setSelectedAcheteur(acheteur);
-                    setEditBuyerForm({
-                      buyer_name: acheteur.buyer_name,
-                      buyer_phone: acheteur.buyer_phone || "",
-                      buyer_email: acheteur.buyer_email || "",
-                    });
-                    setShowEditBuyerDialog(true);
-                  }}
+                  onEdit={() => ouvrirCoordonnees(acheteur)}
                   onTogglePaperForm={() => handleTogglePaperForm(acheteur)}
                   onEditQuota={() => handleOpenEditQuota(acheteur)}
                   onDelete={() => handleOpenDelete(acheteur)}
@@ -1638,288 +1706,16 @@ const Acheteurs = () => {
 
         {/* Vue TABLEAU */}
         {viewMode === "table" && (
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/50">
-                  <th className="text-left px-4 py-3 font-semibold text-foreground text-xs uppercase tracking-wider whitespace-nowrap">Concessionnaire</th>
-                  <th className="text-left px-4 py-3 font-semibold text-foreground text-xs uppercase tracking-wider whitespace-nowrap">Contact</th>
-                  <th className="text-left px-4 py-3 font-semibold text-foreground text-xs uppercase tracking-wider whitespace-nowrap">
-                    <span className="flex items-center gap-1"><Grid3x3 className="w-3.5 h-3.5" /> Parcelles</span>
-                  </th>
-                  <th className="text-left px-4 py-3 font-semibold text-foreground text-xs uppercase tracking-wider whitespace-nowrap">
-                    <span className="flex items-center gap-1"><MapIcon className="w-3.5 h-3.5" /> Hectares</span>
-                  </th>
-                  <th className="text-right px-4 py-3 font-semibold text-foreground text-xs uppercase tracking-wider whitespace-nowrap">Total payé</th>
-                  <th className="text-center px-4 py-3 font-semibold text-foreground text-xs uppercase tracking-wider whitespace-nowrap">
-                    <span className="flex items-center justify-center gap-1"><FileText className="w-3.5 h-3.5" /> Documents</span>
-                  </th>
-                  <th className="text-left px-4 py-3 font-semibold text-foreground text-xs uppercase tracking-wider whitespace-nowrap">
-                    <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> Date</span>
-                  </th>
-                  <th className="px-4 py-3 w-24"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {displayedAcheteurs.map((acheteur, idx) => {
-                  const isPinned = !acheteur.paper_form_completed;
-                  const totalItemsCount = acheteur.parcelles.length + acheteur.hectares.length;
-                  const isAllPending = totalItemsCount > 0 &&
-                    (acheteur.parcelles.length === 0 || acheteur.parcelles.every((p) => p.sale_type === 'a_renseigner')) &&
-                    (acheteur.hectares.length === 0 || acheteur.hectares.every((h) => h.sale_type === 'a_renseigner'));
-                  const hasPendingSale = acheteur.parcelles.some((p) => p.sale_type === 'a_renseigner') ||
-                    acheteur.hectares.some((h) => h.sale_type === 'a_renseigner');
-
-                  return (
-                    <tr
-                      key={acheteur.id}
-                      className={`transition-colors ${
-                        isAllPending
-                          ? "bg-amber-500/5 hover:bg-amber-500/10"
-                          : isPinned
-                          ? "bg-orange-500/5 hover:bg-orange-500/10"
-                          : idx % 2 === 0
-                          ? "bg-background hover:bg-muted/40"
-                          : "bg-muted/20 hover:bg-muted/40"
-                      }`}
-                    >
-                      {/* Nom */}
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          {isAllPending ? (
-                            <div className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="Vente en attente d'informations" />
-                          ) : isPinned ? (
-                            <div className="w-2 h-2 rounded-full bg-orange-500 shrink-0" title="Formulaire à compléter" />
-                          ) : null}
-                          <span className="font-semibold text-foreground">{acheteur.buyer_name}</span>
-                          {isAllPending ? (
-                            <Badge variant="outline" className="text-[10px] bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40 font-bold px-1.5 py-0">
-                              À renseigner
-                            </Badge>
-                          ) : hasPendingSale ? (
-                            <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] px-1 py-0">
-                              À régulariser
-                            </Badge>
-                          ) : null}
-                        </div>
-                      </td>
-
-                      {/* Contact */}
-                      <td className="px-4 py-3">
-                        <div className="flex flex-col gap-0.5">
-                          {acheteur.buyer_phone && (
-                            <span className="flex items-center gap-1 text-xs text-muted-foreground whitespace-nowrap">
-                              <Phone className="w-3 h-3 shrink-0" />{acheteur.buyer_phone}
-                            </span>
-                          )}
-                          {acheteur.buyer_email && (
-                            <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Mail className="w-3 h-3 shrink-0" /><span className="max-w-[160px] truncate">{acheteur.buyer_email}</span>
-                            </span>
-                          )}
-                          {!acheteur.buyer_phone && !acheteur.buyer_email && (
-                            <span className="text-xs text-muted-foreground italic">—</span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Parcelles */}
-                      <td className="px-4 py-3">
-                        {acheteur.parcelles.length === 0 ? (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1">
-                            {acheteur.parcelles.map((p, i) => {
-                              const pCount = p.nombreParcelles || Math.max(1, Math.ceil(Number(p.surface || 600) / 600));
-                              const isPending = p.sale_type === "a_renseigner";
-                              return (
-                                <Badge
-                                  key={i}
-                                  variant="secondary"
-                                  className={`text-[10px] px-1.5 py-0.5 font-medium whitespace-nowrap ${
-                                    isPending
-                                      ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30"
-                                      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
-                                  }`}
-                                >
-                                  {p.numero}
-                                  {p.rmb_number && p.rmb_number !== p.numero && (
-                                    <span className="ml-1 opacity-60">· {p.rmb_number}</span>
-                                  )}
-                                  <span className="ml-1 font-semibold text-emerald-800 dark:text-emerald-300">
-                                    ({p.surface || 600} m²)
-                                  </span>
-                                  {pCount > 1 && (
-                                    <span className="ml-1 font-bold text-emerald-800 dark:text-emerald-300">({pCount} p.)</span>
-                                  )}
-                                  {isPending && (
-                                    <span className="ml-1 text-[9px] font-bold text-amber-700 dark:text-amber-300">· À renseigner</span>
-                                  )}
-                                </Badge>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Hectares */}
-                      <td className="px-4 py-3">
-                        {acheteur.hectares.length === 0 ? (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1">
-                            {acheteur.hectares.map((h, i) => {
-                              const isPending = h.sale_type === "a_renseigner";
-                              const surfHa = Number(h.surface || 1);
-                               const surfDisplay =
-                                surfHa < 1
-                                  ? `${surfHa} ha (${Math.round(surfHa * 10000)} m²)`
-                                  : `${surfHa} ha`;
-                              return (
-                                <Badge
-                                  key={i}
-                                  variant="secondary"
-                                  className={`text-[10px] px-1.5 py-0.5 font-medium whitespace-nowrap ${
-                                    isPending
-                                      ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30"
-                                      : "bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20"
-                                  }`}
-                                >
-                                  {h.name}
-                                  {h.rmb_number && (
-                                    <span className="ml-1 opacity-60">· {h.rmb_number}</span>
-                                  )}
-                                  <span className="ml-1 font-semibold text-blue-800 dark:text-blue-300">
-                                    ({surfDisplay})
-                                  </span>
-                                  {isPending && (
-                                    <span className="ml-1 text-[9px] font-bold text-amber-700 dark:text-amber-300">· À renseigner</span>
-                                  )}
-                                </Badge>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Total */}
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {isAllPending ? (
-                          <Badge variant="outline" className="text-[10px] bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40 font-semibold px-2 py-0.5">
-                            À renseigner
-                          </Badge>
-                        ) : (
-                          <>
-                            <span className="font-bold text-foreground">
-                              {acheteur.totalAchat.toLocaleString()}
-                            </span>
-                            <span className="text-xs font-normal text-muted-foreground ml-1">USD</span>
-                            {hasPendingSale && (
-                              <span className="block text-[9px] text-amber-600 dark:text-amber-400 font-medium">+ vente en attente</span>
-                            )}
-                          </>
-                        )}
-                      </td>
-
-                      {/* Statut Documents */}
-                      <td className="px-4 py-3 text-center whitespace-nowrap">
-                        {!acheteur.has_documents ? (
-                          <Badge
-                            variant="outline"
-                            className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/30 text-[10px] font-bold gap-1 px-2 py-0.5 inline-flex"
-                          >
-                            <AlertTriangle className="w-3 h-3 text-red-600 shrink-0" />
-                            <span>Non ajouté</span>
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-medium gap-1 px-2 py-0.5 inline-flex"
-                          >
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>{acheteur.documents_count} doc{(acheteur.documents_count || 0) > 1 ? 's' : ''}</span>
-                          </Badge>
-                        )}
-                      </td>
-
-                      {/* Date */}
-                      <td className="px-4 py-3 whitespace-nowrap text-xs text-muted-foreground">
-                        {formatDateDisplay(acheteur.latest_date || acheteur.first_date)}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5 justify-end">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2.5 text-xs font-medium"
-                            onClick={() => handleShowDetails(acheteur)}
-                            title="Voir la fiche détaillée"
-                          >
-                            Détails
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-xs font-semibold text-primary border-primary/30 hover:bg-primary/10 gap-1"
-                            onClick={() => handleOpenEditQuota(acheteur)}
-                            title="Modifier le quota de parcelles"
-                          >
-                            <SlidersHorizontal className="w-3 h-3" />
-                            <span className="hidden xl:inline">Quota</span>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                            onClick={() => handleOpenDelete(acheteur)}
-                            title="Supprimer ce concessionnaire"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-
-            {filteredAcheteurs.length > displayLimit && (
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 p-4 border-t border-border">
-                <p className="text-xs text-muted-foreground">
-                  Affichage de <span className="font-semibold text-foreground">{Math.min(displayLimit, filteredAcheteurs.length)}</span> sur{" "}
-                  <span className="font-semibold text-foreground">{filteredAcheteurs.length}</span> concessionnaires
-                </p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDisplayLimit((prev) => prev + 25)}
-                    className="font-medium"
-                  >
-                    Afficher plus (+25)
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDisplayLimit(filteredAcheteurs.length)}
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    Tout afficher ({filteredAcheteurs.length})
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {filteredAcheteurs.length === 0 && (
-              <div className="text-center py-12 text-muted-foreground">
-                <User className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                <p className="text-sm">Aucun concessionnaire trouvé</p>
-              </div>
-            )}
-          </div>
+          <Tableau
+            nom="Acheteurs"
+            colonnes={colonnesAcheteurs}
+            lignes={filteredAcheteurs}
+            cle={(a) => a.id}
+            unite={["acheteur", "acheteurs"]}
+            onLigne={handleShowDetails}
+            vide="Aucun acheteur ne correspond à votre recherche."
+            filtre={`${docFilter}${searchTerm}`}
+          />
         )}
 
         {/* Dialog Détails Acheteur */}

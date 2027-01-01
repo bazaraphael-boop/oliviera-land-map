@@ -54,6 +54,50 @@ function getInitials(name: string) {
     .join("");
 }
 
+/** Menu « … » d'un acheteur, le même dans les cartes et dans le tableau. */
+export function BuyerActions({
+  acheteur, onEdit, onTogglePaperForm, onEditQuota, onDelete,
+}: Omit<BuyerCardProps, "onShowDetails" | "acheteur"> & { acheteur: Pick<Acheteur, "buyer_name" | "paper_form_completed"> }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" aria-label={`Actions pour ${acheteur.buyer_name}`}>
+          <MoreHorizontal className="w-4 h-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem onClick={onEdit}>
+          <Edit2 className="w-4 h-4 mr-2" />
+          Modifier les coordonnées
+        </DropdownMenuItem>
+        {onEditQuota && (
+          <DropdownMenuItem onClick={onEditQuota}>
+            <SlidersHorizontal className="w-4 h-4 mr-2" />
+            Modifier le quota
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onClick={onTogglePaperForm}>
+          {acheteur.paper_form_completed ? (
+            <CheckSquare className="w-4 h-4 mr-2 text-emerald-600" />
+          ) : (
+            <Square className="w-4 h-4 mr-2" />
+          )}
+          Fiche papier complétée
+        </DropdownMenuItem>
+        {onDelete && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+              <Trash2 className="w-4 h-4 mr-2" />
+              Supprimer
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function BuyerCard({
   acheteur,
   onShowDetails,
@@ -175,42 +219,13 @@ export function BuyerCard({
 
         {/* Actions : une seule icône visible + menu */}
         <div className="flex items-center gap-0.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" title="Actions">
-                <MoreHorizontal className="w-4 h-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onClick={onEdit}>
-                <Edit2 className="w-4 h-4 mr-2" />
-                Modifier les coordonnées
-              </DropdownMenuItem>
-              {onEditQuota && (
-                <DropdownMenuItem onClick={onEditQuota}>
-                  <SlidersHorizontal className="w-4 h-4 mr-2" />
-                  Modifier le quota
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onClick={onTogglePaperForm}>
-                {acheteur.paper_form_completed ? (
-                  <CheckSquare className="w-4 h-4 mr-2 text-emerald-600" />
-                ) : (
-                  <Square className="w-4 h-4 mr-2" />
-                )}
-                Fiche papier complétée
-              </DropdownMenuItem>
-              {onDelete && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Supprimer
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <BuyerActions
+            acheteur={acheteur}
+            onEdit={onEdit}
+            onTogglePaperForm={onTogglePaperForm}
+            onEditQuota={onEditQuota}
+            onDelete={onDelete}
+          />
           <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-colors" />
         </div>
       </div>

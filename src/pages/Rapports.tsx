@@ -50,6 +50,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { construireSuite, memeRmb, type EntreeRmb } from "@/lib/suiteRmb";
+import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import { useBuyerDetection, type ExistingBuyer, normalizeText } from "@/hooks/useBuyerDetection";
 import { BuyerQuotaSuggestion } from "@/components/BuyerQuotaSuggestion";
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -113,7 +115,7 @@ const Rapports = () => {
   const [allParcelles, setAllParcelles] = useState<any[]>([]);
   const [allHectares, setAllHectares] = useState<any[]>([]);
   const [monthlyData, setMonthlyData] = useState<MonthlyData[]>([]);
-  const [rmbFilterMode, setRmbFilterMode] = useState<"all" | "missing" | "assigned">("all");
+  const [rmbFilterMode, setRmbFilterMode] = useState<"all" | "duplicates" | "missing" | "assigned">("all");
   const [rmbSearchTerm, setRmbSearchTerm] = useState("");
   const [selectedDuplicateEntry, setSelectedDuplicateEntry] = useState<any | null>(null);
   const [duplicateModalOpen, setDuplicateModalOpen] = useState(false);
@@ -406,35 +408,15 @@ const Rapports = () => {
     }
   };
 
-  const getDuplicateRMBs = () => {
-    const rmbCounts = new Map<string, number>();
-    
-    allParcelles.forEach(parcelle => {
-      if (parcelle.rmb_number) {
-        const count = rmbCounts.get(parcelle.rmb_number) || 0;
-        rmbCounts.set(parcelle.rmb_number, count + 1);
-      }
-    });
-    
-    return Array.from(rmbCounts.entries())
-      .filter(([_, count]) => count > 1)
-      .map(([rmb]) => rmb);
-  };
-
-  const getDuplicateRMBDetails = () => {
-    const duplicateRMBs = getDuplicateRMBs();
-    const details = new Map<string, any[]>();
-    
-    duplicateRMBs.forEach(rmb => {
-      const parcelles = allParcelles.filter(p => p.rmb_number === rmb);
-      details.set(rmb, parcelles);
-    });
-    
-    return details;
-  };
-
-  const duplicateRMBs = getDuplicateRMBs();
-  const duplicateRMBDetails = getDuplicateRMBDetails();
+  // Suite des numéros RMB et doublons : un seul calcul pour les compteurs, le tableau et les exports
+  const rmbSequence = useMemo(() => construireSuite(allParcelles, allHectares), [allParcelles, allHectares]);
+  const duplicateRMBDetails = useMemo(
+    () => new Map(rmbSequence.flatMap((e) => e.doublons).map((d) => [d.rmb, d.items] as const)),
+    [rmbSequence],
+  );
+  const duplicateCount = duplicateRMBDetails.size;
+  const duplicatesOf = (rmb?: string | null) =>
+    Array.from(duplicateRMBDetails.entries()).find(([numero]) => memeRmb(numero, rmb));
 
   const exportDuplicatesPDF = async () => {
     try {
@@ -472,7 +454,7 @@ const Rapports = () => {
       pdf.setFontSize(12);
       pdf.setFont("helvetica", "bold");
       pdf.setTextColor(220, 38, 38);
-      pdf.text(`⚠ ${duplicateRMBs.length} numéro(s) RMB utilisé(s) plusieurs fois`, 20, yPos);
+      pdf.text(`⚠ ${duplicateCount} numéro(s) RMB utilisé(s) plusieurs fois`, 20, yPos);
       pdf.setTextColor(0, 0, 0);
       yPos += 10;
 
@@ -505,7 +487,7 @@ const Rapports = () => {
 
           // Infos de la parcelle
           pdf.setFont("helvetica", "bold");
-          pdf.text(`Parcelle: ${parcelle.numero}`, 28, yPos + 5);
+          pdf.text(parcelle._entityType === "hectare" ? `Hectare: ${parcelle.name}` : `Parcelle: ${parcelle.numero}`, 28, yPos + 5);
           
           pdf.setFont("helvetica", "normal");
           pdf.text(`Hectare: ${parcelle.hectares?.name || "N/A"}`, 28, yPos + 10);
@@ -550,66 +532,10 @@ const Rapports = () => {
     }
   };
 
-  // Suite logique des numéros RMB (de RMB 001 à ...)
-  const rmbSequence = useMemo(() => {
-    const rmbMap = new Map<number, any[]>();
-    let maxFound = 0;
-
-    const extractNum = (rmb?: string | null) => {
-      if (!rmb) return null;
-      const digits = rmb.replace(/\D/g, "");
-      if (!digits) return null;
-      const val = parseInt(digits, 10);
-      return isNaN(val) || val <= 0 ? null : val;
-    };
-
-    allParcelles.forEach((p) => {
-      const num = extractNum(p.rmb_number);
-      if (num !== null) {
-        if (num > maxFound) maxFound = num;
-        const list = rmbMap.get(num) || [];
-        list.push({ ...p, _entityType: "parcelle" });
-        rmbMap.set(num, list);
-      }
-    });
-
-    allHectares.forEach((h) => {
-      const num = extractNum(h.rmb_number);
-      if (num !== null) {
-        if (num > maxFound) maxFound = num;
-        const list = rmbMap.get(num) || [];
-        list.push({ ...h, _entityType: "hectare" });
-        rmbMap.set(num, list);
-      }
-    });
-
-    if (maxFound === 0) return [];
-
-    const limit = Math.min(maxFound, 1000);
-    const seq: Array<{
-      num: number;
-      rmbFormatted: string;
-      isMissing: boolean;
-      items: any[];
-    }> = [];
-
-    for (let i = 1; i <= limit; i++) {
-      const rmbFormatted = `RMB ${String(i).padStart(3, "0")}`;
-      const items = rmbMap.get(i) || [];
-      seq.push({
-        num: i,
-        rmbFormatted,
-        isMissing: items.length === 0,
-        items,
-      });
-    }
-
-    return seq;
-  }, [allParcelles, allHectares]);
-
   const filteredRmbSequence = useMemo(() => {
     return rmbSequence.filter((entry) => {
       if (rmbFilterMode === "missing" && !entry.isMissing) return false;
+      if (rmbFilterMode === "duplicates" && entry.doublons.length === 0) return false;
       if (rmbFilterMode === "assigned" && entry.isMissing) return false;
 
       if (rmbSearchTerm.trim()) {
@@ -676,11 +602,9 @@ const Rapports = () => {
         const updatedItems = prev.items.map((it: any) =>
           it.id === item.id ? { ...it, rmb_number: newRmb.trim() } : it
         );
-        const currentNumStr = String(prev.num);
         const stillMatching = updatedItems.filter(
           (it: any) =>
-            it.rmb_number?.trim() === prev.rmbFormatted ||
-            it.rmb_number?.replace(/\D/g, "") === currentNumStr
+            memeRmb(it.rmb_number, prev.rmbFormatted)
         );
         if (stillMatching.length <= 1) {
           toast.success("Doublon résolu !");
@@ -945,7 +869,7 @@ const Rapports = () => {
         }
       }
 
-      toast.success(`Succès ! Le trou ${rmbTarget} a été attribué et enregistré dans la suite logique.`);
+      toast.success(`Succès ! Le numéro ${rmbTarget} a été attribué et enregistré dans la suite logique.`);
       setMissingModalOpen(false);
       setMissingBuyerSelectedExisting(null);
       refetchBuyerDetection();
@@ -1737,6 +1661,94 @@ const Rapports = () => {
     }
   };
 
+  const estARenseigner = (v: any) => v.sale_type === "a_renseigner" || !v.sale_type;
+  const resteDu = (v: any) => (v.sale_type === "onereux" ? 0 : Math.max(0, Number(v.prix || 0) - Number(v.amount_paid || 0)));
+  const sansMontant = (v: any) => v.sale_type === "onereux" || (estARenseigner(v) && !Number(v.prix));
+  const ouvrirDoublon = (rmb: string) => {
+    const trouve = duplicatesOf(rmb);
+    if (trouve) handleOpenDuplicateModal({ rmbFormatted: trouve[0], items: trouve[1] });
+  };
+
+  const colonnesVentes: Colonne<any>[] = [
+    {
+      titre: activeTab === "parcelles" ? "Parcelle" : "Hectare",
+      tri: (v) => v.numero ?? v.name,
+      rendu: (v) => {
+        const nombre = Math.max(1, Math.ceil(Number(v.surface || 600) / 600));
+        const nom = v.numero ?? v.name;
+        return (
+          <Principal detail={[
+            v.rmb_number && v.rmb_number !== nom ? v.rmb_number : null,
+            activeTab === "parcelles" ? v.hectares?.name : null,
+            activeTab === "parcelles" && nombre > 1 ? `${nombre} parcelles` : null,
+          ].filter(Boolean).join(", ")}>{nom}</Principal>
+        );
+      },
+    },
+    { titre: "Acheteur", tri: (v) => v.buyer_name, rendu: (v) => v.buyer_name || <Rien /> },
+    {
+      titre: "Paiement",
+      tri: (v) => (v.sale_type === "onereux" ? "Gratuit" : estARenseigner(v) ? "À renseigner" : resteDu(v) > 0 ? "Reste à payer" : "Payé"),
+      rendu: (v) =>
+        v.sale_type === "onereux" ? <Etat couleur="gris">Gratuit</Etat>
+          : estARenseigner(v) ? <Etat couleur="orange">À renseigner</Etat>
+          : resteDu(v) > 0 ? <Etat couleur="rouge">Reste à payer</Etat>
+          : <Etat couleur="vert">Payé</Etat>,
+    },
+    { titre: "Prix (USD)", nombre: true, tri: (v) => (sansMontant(v) ? null : Number(v.prix || 0)), cacheeSurTelephone: sansMontant, rendu: (v) => (sansMontant(v) ? <Rien /> : montant(v.prix)) },
+    { titre: "Payé (USD)", nombre: true, tri: (v) => (sansMontant(v) ? null : Number(v.amount_paid || 0)), cacheeSurTelephone: sansMontant, rendu: (v) => (sansMontant(v) ? <Rien /> : montant(v.amount_paid)) },
+    { titre: "Reste (USD)", nombre: true, tri: (v) => resteDu(v) || null, cacheeSurTelephone: (v) => !resteDu(v), rendu: (v) => (resteDu(v) ? <strong className="font-semibold text-destructive">{montant(resteDu(v))}</strong> : <Rien />) },
+    ...(duplicateCount > 0 ? [{
+      titre: "Correction", action: true, cacheeSurTelephone: (v: any) => !duplicatesOf(v.rmb_number),
+      rendu: (v: any) => duplicatesOf(v.rmb_number) && (
+        <Button variant="outline" size="sm" className="h-9" onClick={() => ouvrirDoublon(v.rmb_number)}>Corriger le doublon</Button>
+      ),
+    }] : []),
+  ];
+
+  const nomTerrain = (item: any) => (item._entityType === "parcelle" ? `Parcelle ${item.numero}` : item.name);
+  const titulaires = (e: EntreeRmb) => [...new Set(e.items.map((i) => i.buyer_name?.trim()).filter(Boolean))] as string[];
+  const colonnesSuite: Colonne<EntreeRmb>[] = [
+    { titre: "Numéro", tri: (e) => e.num, rendu: (e) => <Principal>{e.rmbFormatted}</Principal> },
+    {
+      titre: "État",
+      tri: (e) => (e.doublons.length ? 0 : e.isMissing ? 1 : 2),
+      rendu: (e) =>
+        e.doublons.length ? <Etat couleur="rouge">Utilisé {e.doublons[0].items.length} fois</Etat>
+          : e.isMissing ? <Etat couleur="orange">Libre</Etat>
+          : <Etat couleur="vert">Attribué</Etat>,
+    },
+    {
+      titre: "Terrain",
+      cacheeSurTelephone: (e) => e.isMissing,
+      rendu: (e) => e.isMissing ? <Rien /> : (
+        <>
+          {nomTerrain(e.items[0])}
+          {e.items[0].hectares?.name && <span className="text-muted-foreground">, {e.items[0].hectares.name}</span>}
+          {e.items.length > 1 && <span className="block text-muted-foreground">et {e.items.length - 1} autre{e.items.length > 2 ? "s" : ""}</span>}
+        </>
+      ),
+    },
+    {
+      titre: "Titulaire",
+      tri: (e) => titulaires(e)[0],
+      cacheeSurTelephone: (e) => e.isMissing,
+      rendu: (e) => {
+        const noms = titulaires(e);
+        if (e.isMissing) return <Rien />;
+        if (!noms.length) return <span className="text-muted-foreground">Disponible</span>;
+        return <>{noms.slice(0, 2).join(", ")}{noms.length > 2 && <span className="text-muted-foreground"> et {noms.length - 2} autre{noms.length > 3 ? "s" : ""}</span>}</>;
+      },
+    },
+    {
+      titre: "Action", action: true, cacheeSurTelephone: (e) => !e.isMissing && !e.doublons.length,
+      rendu: (e) =>
+        e.doublons.length ? <Button variant="destructive" size="sm" className="h-9" onClick={() => handleOpenDuplicateModal({ rmbFormatted: e.doublons[0].rmb, items: e.doublons[0].items })}>Corriger</Button>
+          : e.isMissing ? <Button variant="outline" size="sm" className="h-9" onClick={() => handleOpenMissingModal(e)}>Attribuer</Button>
+          : null,
+    },
+  ];
+
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -1790,7 +1802,7 @@ const Rapports = () => {
           >
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Numérotation RMB</p>
             <div className="flex items-center gap-2 mt-0.5">
-              {totalMissingRmb === 0 && duplicateRMBs.length === 0 ? (
+              {totalMissingRmb === 0 && duplicateCount === 0 ? (
                 <span className="text-sm font-semibold text-emerald-600 flex items-center gap-1">
                   <CheckCircle2 className="w-4 h-4" /> Aucun problème
                 </span>
@@ -1798,15 +1810,15 @@ const Rapports = () => {
                 <>
                   {totalMissingRmb > 0 && (
                     <span className="text-sm font-semibold text-orange-600">
-                      {totalMissingRmb} trou{totalMissingRmb > 1 ? "s" : ""}
+                      {totalMissingRmb} libre{totalMissingRmb > 1 ? "s" : ""}
                     </span>
                   )}
-                  {totalMissingRmb > 0 && duplicateRMBs.length > 0 && (
+                  {totalMissingRmb > 0 && duplicateCount > 0 && (
                     <span className="text-muted-foreground">·</span>
                   )}
-                  {duplicateRMBs.length > 0 && (
+                  {duplicateCount > 0 && (
                     <span className="text-sm font-semibold text-red-600">
-                      {duplicateRMBs.length} doublon{duplicateRMBs.length > 1 ? "s" : ""}
+                      {duplicateCount} doublon{duplicateCount > 1 ? "s" : ""}
                     </span>
                   )}
                 </>
@@ -1817,8 +1829,8 @@ const Rapports = () => {
         </div>
 
         {/* Navigation principale en 3 onglets + Filtres contextuels */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-6 border-b border-border pb-3">
-          <div className="flex items-center gap-1 overflow-x-auto">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-border pb-3">
+          <div className="flex max-w-full shrink-0 items-center gap-1 overflow-x-auto">
             <button
               type="button"
               onClick={() => setReportSection("synthese")}
@@ -1869,18 +1881,16 @@ const Rapports = () => {
             >
               <ListOrdered className="w-4 h-4" />
               <span>Contrôle RMB</span>
-              {(totalMissingRmb > 0 || duplicateRMBs.length > 0) && (
+              {duplicateCount > 0 && (
                 <span
                   className={cn(
                     "text-xs px-1.5 py-0.5 rounded-full font-semibold tabular-nums",
                     reportSection === "audit_rmb"
                       ? "bg-primary-foreground/20 text-primary-foreground"
-                      : duplicateRMBs.length > 0
-                      ? "bg-red-500/15 text-red-600 dark:text-red-400"
-                      : "bg-orange-500/15 text-orange-600 dark:text-orange-400"
+                      : "bg-red-500/15 text-red-600 dark:text-red-400"
                   )}
                 >
-                  {totalMissingRmb + duplicateRMBs.length}
+                  {duplicateCount}
                 </span>
               )}
             </button>
@@ -1922,15 +1932,15 @@ const Rapports = () => {
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
-              {duplicateRMBs.length > 0 && (
+              {duplicateCount > 0 && (
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setDuplicatesReportOpen(true)}
-                  className="h-9 text-xs gap-1.5 border-red-500/40 text-red-600 hover:bg-red-500/10"
+                  onClick={exportDuplicatesPDF}
+                  className="h-9 text-xs gap-1.5"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>Doublons ({duplicateRMBs.length})</span>
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Exporter les doublons (PDF)</span>
                 </Button>
               )}
               <Button
@@ -1953,12 +1963,12 @@ const Rapports = () => {
         {reportSection === "synthese" && (
           <div className="space-y-6">
             {/* Alerte rapide si des doublons RMB sont détectés */}
-            {duplicateRMBs.length > 0 && (
+            {duplicateCount > 0 && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-red-500/30 bg-red-500/5">
                 <div className="flex items-center gap-2.5 text-xs sm:text-sm">
                   <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
                   <span>
-                    <strong className="text-red-600">{duplicateRMBs.length} numéro(s) RMB en doublon</strong> ont été détectés dans le cadastre.
+                    <strong className="text-red-600">{duplicateCount} numéro(s) RMB en doublon</strong> ont été détectés dans le cadastre.
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -2116,7 +2126,7 @@ const Rapports = () => {
                   Détail des transactions
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Cliquez sur « Parcelles » ou « Hectares » pour basculer entre les deux listes.
+                  Cliquez sur un titre de colonne pour trier. Les montants sont en dollars.
                 </p>
               </div>
 
@@ -2157,205 +2167,17 @@ const Rapports = () => {
               </div>
             </div>
 
-            {activeTab === "parcelles" ? (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-muted-foreground font-medium bg-muted/40">
-                      <th className="p-3">Lot / RMB</th>
-                      <th className="p-3">Hectare</th>
-                      <th className="p-3">Acheteur</th>
-                      <th className="p-3">Statut</th>
-                      <th className="p-3 text-right">Prix</th>
-                      <th className="p-3 text-right">Payé</th>
-                      <th className="p-3 text-right">Reste</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {soldParcellesList.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="text-center p-8 text-muted-foreground">
-                          Aucune parcelle vendue pour ces critères
-                        </td>
-                      </tr>
-                    ) : (
-                      soldParcellesList.map((p) => {
-                        const isFree = p.sale_type === "onereux";
-                        const remaining = isFree ? 0 : p.prix - (p.amount_paid || 0);
-                        const isDuplicateRMB = p.rmb_number && duplicateRMBs.includes(p.rmb_number);
-                        const pCount = Math.max(1, Math.ceil(Number(p.surface || 600) / 600));
-                        const isPAR = p.sale_type === "a_renseigner" || (!p.sale_type && p.status === "vendu");
-                        return (
-                          <tr
-                            key={p.id}
-                            className={cn(
-                              "hover:bg-muted/30 transition-colors",
-                              isDuplicateRMB && "bg-red-500/5"
-                            )}
-                          >
-                            <td className="p-3 font-medium text-foreground">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span>Parcelle {p.numero}</span>
-                                {pCount > 1 && (
-                                  <span className="text-[11px] text-muted-foreground">({pCount} p.)</span>
-                                )}
-                                {p.rmb_number && (
-                                  <span className="font-mono text-xs text-muted-foreground">
-                                    · {p.rmb_number}
-                                  </span>
-                                )}
-                                {isDuplicateRMB && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const num = parseInt(p.rmb_number.replace(/\D/g, ""), 10) || 0;
-                                      const matchingParcelles = allParcelles
-                                        .filter((item) => item.rmb_number === p.rmb_number)
-                                        .map((item) => ({ ...item, _entityType: "parcelle" }));
-                                      const matchingHectares = allHectares
-                                        .filter((item) => item.rmb_number === p.rmb_number)
-                                        .map((item) => ({ ...item, _entityType: "hectare" }));
-                                      handleOpenDuplicateModal({
-                                        num,
-                                        rmbFormatted: p.rmb_number,
-                                        items: [...matchingParcelles, ...matchingHectares],
-                                      });
-                                    }}
-                                    className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-600 font-semibold hover:bg-red-500/25"
-                                  >
-                                    Doublon
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                            <td className="p-3 text-muted-foreground">{p.hectares?.name || "—"}</td>
-                            <td className="p-3 font-medium text-foreground">{p.buyer_name || "—"}</td>
-                            <td className="p-3">
-                              <span
-                                className={cn(
-                                  "px-2 py-0.5 rounded text-[11px] font-medium",
-                                  isFree || isPAR
-                                    ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                                    : "bg-muted text-foreground"
-                                )}
-                              >
-                                {isFree ? "Gratuit" : isPAR ? "À renseigner" : "Normal"}
-                              </span>
-                            </td>
-                            <td className="p-3 text-right tabular-nums text-foreground">
-                              {isFree ? "—" : `${(p.prix || 0).toLocaleString("fr-FR")} $`}
-                            </td>
-                            <td className="p-3 text-right tabular-nums text-emerald-600 font-medium">
-                              {isFree ? "—" : `${(p.amount_paid || 0).toLocaleString("fr-FR")} $`}
-                            </td>
-                            <td className="p-3 text-right tabular-nums text-orange-600">
-                              {isFree || remaining <= 0 ? "—" : `${remaining.toLocaleString("fr-FR")} $`}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-muted-foreground font-medium bg-muted/40">
-                      <th className="p-3">Hectare / RMB</th>
-                      <th className="p-3">Acheteur</th>
-                      <th className="p-3">Statut</th>
-                      <th className="p-3 text-right">Prix</th>
-                      <th className="p-3 text-right">Payé</th>
-                      <th className="p-3 text-right">Reste</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {soldHectaresList.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="text-center p-8 text-muted-foreground">
-                          Aucun hectare vendu pour ces critères
-                        </td>
-                      </tr>
-                    ) : (
-                      soldHectaresList.map((h) => {
-                        const isFree = h.sale_type === "onereux";
-                        const remaining = isFree ? 0 : h.prix - (h.amount_paid || 0);
-                        const isDuplicateRMB = h.rmb_number && duplicateRMBs.includes(h.rmb_number);
-                        const isHAR =
-                          h.sale_type === "a_renseigner" ||
-                          (!h.sale_type && (h.status === "vendu" || h.status === "sold"));
-                        return (
-                          <tr
-                            key={h.id}
-                            className={cn(
-                              "hover:bg-muted/30 transition-colors",
-                              isDuplicateRMB && "bg-red-500/5"
-                            )}
-                          >
-                            <td className="p-3 font-medium text-foreground">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span>{h.name}</span>
-                                {h.rmb_number && (
-                                  <span className="font-mono text-xs text-muted-foreground">
-                                    · {h.rmb_number}
-                                  </span>
-                                )}
-                                {isDuplicateRMB && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      const num = parseInt(h.rmb_number.replace(/\D/g, ""), 10) || 0;
-                                      const matchingParcelles = allParcelles
-                                        .filter((item) => item.rmb_number === h.rmb_number)
-                                        .map((item) => ({ ...item, _entityType: "parcelle" }));
-                                      const matchingHectares = allHectares
-                                        .filter((item) => item.rmb_number === h.rmb_number)
-                                        .map((item) => ({ ...item, _entityType: "hectare" }));
-                                      handleOpenDuplicateModal({
-                                        num,
-                                        rmbFormatted: h.rmb_number,
-                                        items: [...matchingParcelles, ...matchingHectares],
-                                      });
-                                    }}
-                                    className="text-[10px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-600 font-semibold hover:bg-red-500/25"
-                                  >
-                                    Doublon
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                            <td className="p-3 font-medium text-foreground">{h.buyer_name || "—"}</td>
-                            <td className="p-3">
-                              <span
-                                className={cn(
-                                  "px-2 py-0.5 rounded text-[11px] font-medium",
-                                  isFree || isHAR
-                                    ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                                    : "bg-muted text-foreground"
-                                )}
-                              >
-                                {isFree ? "Gratuit" : isHAR ? "À renseigner" : "Normal"}
-                              </span>
-                            </td>
-                            <td className="p-3 text-right tabular-nums text-foreground">
-                              {isFree ? "—" : `${(h.prix || 0).toLocaleString("fr-FR")} $`}
-                            </td>
-                            <td className="p-3 text-right tabular-nums text-emerald-600 font-medium">
-                              {isFree ? "—" : `${(h.amount_paid || 0).toLocaleString("fr-FR")} $`}
-                            </td>
-                            <td className="p-3 text-right tabular-nums text-orange-600">
-                              {isFree || remaining <= 0 ? "—" : `${remaining.toLocaleString("fr-FR")} $`}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <Tableau
+              key={activeTab}
+              nom={activeTab === "parcelles" ? "Parcelles vendues" : "Hectares vendus"}
+              colonnes={colonnesVentes}
+              lignes={activeTab === "parcelles" ? soldParcellesList : soldHectaresList}
+              cle={(v) => v.id}
+              unite={["vente", "ventes"]}
+              alerte={(v) => Boolean(v.rmb_number && duplicatesOf(v.rmb_number))}
+              vide={activeTab === "parcelles" ? "Aucune parcelle vendue pour ces critères." : "Aucun hectare vendu pour ces critères."}
+              filtre={`${selectedMonth}${selectedSaleType}`}
+            />
           </Card>
         )}
 
@@ -2364,44 +2186,14 @@ const Rapports = () => {
         {/* ===================================================================== */}
         {reportSection === "audit_rmb" && (
           <div className="space-y-4">
-            {/* Alerte doublons si existants */}
-            {duplicateRMBs.length > 0 && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-red-500/30 bg-red-500/5">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-red-600 mt-0.5 shrink-0" />
-                  <div>
-                    <h4 className="text-sm font-semibold text-foreground">
-                      {duplicateRMBs.length} numéro(s) RMB attribué(s) plusieurs fois
-                    </h4>
-                    <p className="text-xs text-muted-foreground">
-                      Cliquez sur « Gérer les doublons » pour attribuer un nouveau numéro aux lots en conflit.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button variant="outline" size="sm" onClick={exportDuplicatesPDF} className="h-8 text-xs">
-                    <Download className="w-3.5 h-3.5 mr-1.5" />
-                    PDF Doublons
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setDuplicatesReportOpen(true)}
-                    className="h-8 text-xs"
-                  >
-                    Gérer les doublons
-                  </Button>
-                </div>
-              </div>
-            )}
-
             <Card className="p-4 sm:p-5">
               {/* Filtres et barre de recherche de la suite RMB */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div className="flex items-center gap-1 border-b sm:border-b-0 border-border overflow-x-auto">
                   {([
-                    { key: "all", label: "Toute la suite", count: rmbSequence.length, dot: null },
-                    { key: "missing", label: "Trous à renseigner", count: totalMissingRmb, dot: "bg-orange-500" },
+                    { key: "all", label: "Tous", count: rmbSequence.length, dot: null },
+                    { key: "duplicates", label: "Doublons à corriger", count: duplicateCount, dot: "bg-red-600" },
+                    { key: "missing", label: "Numéros libres", count: totalMissingRmb, dot: "bg-amber-500" },
                     {
                       key: "assigned",
                       label: "Attribués",
@@ -2416,7 +2208,7 @@ const Rapports = () => {
                         type="button"
                         onClick={() => setRmbFilterMode(tab.key)}
                         className={cn(
-                          "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors",
+                          "flex h-10 items-center gap-2 px-3 rounded-lg text-sm font-medium whitespace-nowrap transition-colors",
                           active
                             ? "bg-foreground text-background font-semibold"
                             : "bg-muted/60 text-muted-foreground hover:text-foreground"
@@ -2433,144 +2225,25 @@ const Rapports = () => {
                 <div className="relative w-full sm:w-64">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
                   <Input
-                    placeholder="Chercher un RMB ou un nom..."
+                    aria-label="Chercher un numéro RMB ou un nom"
+                    placeholder="Numéro RMB ou nom"
                     value={rmbSearchTerm}
                     onChange={(e) => setRmbSearchTerm(e.target.value)}
-                    className="pl-9 h-9 text-xs"
+                    className="pl-9 h-10 text-sm"
                   />
                 </div>
               </div>
 
-              {/* Tableau de la séquence logique */}
-              <div className="overflow-x-auto rounded-lg border border-border">
-                <table className="w-full text-xs sm:text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/40 text-muted-foreground font-medium">
-                      <th className="text-left px-4 py-2.5 w-28">N° RMB</th>
-                      <th className="text-left px-4 py-2.5 w-40">État</th>
-                      <th className="text-left px-4 py-2.5">Emplacement</th>
-                      <th className="text-left px-4 py-2.5">Titulaire</th>
-                      <th className="text-right px-4 py-2.5 w-32">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredRmbSequence.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                          Aucun numéro correspondant aux critères sélectionnés.
-                        </td>
-                      </tr>
-                    ) : (
-                      filteredRmbSequence.map((entry) => {
-                        if (entry.isMissing) {
-                          return (
-                            <tr
-                              key={entry.num}
-                              onClick={() => handleOpenMissingModal(entry)}
-                              className="bg-orange-500/5 hover:bg-orange-500/10 transition-colors cursor-pointer"
-                            >
-                              <td className="px-4 py-2.5 font-mono font-semibold text-orange-600 dark:text-orange-400">
-                                {entry.rmbFormatted}
-                              </td>
-                              <td className="px-4 py-2.5">
-                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-600 dark:text-orange-400">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-                                  Numéro manquant
-                                </span>
-                              </td>
-                              <td className="px-4 py-2.5 text-muted-foreground italic text-xs">
-                                Non attribué
-                              </td>
-                              <td className="px-4 py-2.5 text-muted-foreground text-xs">—</td>
-                              <td className="px-4 py-2.5 text-right">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleOpenMissingModal(entry);
-                                  }}
-                                  className="h-7 text-xs px-2.5 border-orange-500/40 text-orange-600 hover:bg-orange-500/10"
-                                >
-                                  <Plus className="w-3 h-3 mr-1" />
-                                  Renseigner
-                                </Button>
-                              </td>
-                            </tr>
-                          );
-                        }
-
-                        const firstItem = entry.items![0];
-                        const isParcelle = firstItem._entityType === "parcelle";
-                        const hasDup = entry.items!.length > 1;
-
-                        return (
-                          <tr
-                            key={entry.num}
-                            onClick={() => {
-                              if (hasDup) handleOpenDuplicateModal(entry);
-                            }}
-                            className={cn(
-                              "transition-colors",
-                              hasDup
-                                ? "bg-red-500/5 hover:bg-red-500/10 cursor-pointer"
-                                : "hover:bg-muted/30"
-                            )}
-                          >
-                            <td className="px-4 py-2.5 font-mono font-semibold text-foreground">
-                              {entry.rmbFormatted}
-                            </td>
-                            <td className="px-4 py-2.5">
-                              {hasDup ? (
-                                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                                  Doublon ({entry.items!.length})
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                  Attribué
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-2.5 text-foreground">
-                              <span>{isParcelle ? `Parcelle ${firstItem.numero}` : firstItem.name}</span>
-                              {firstItem.hectares?.name && (
-                                <span className="text-xs text-muted-foreground ml-1.5">
-                                  · {firstItem.hectares.name}
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-2.5 font-medium text-foreground">
-                              {firstItem.buyer_name || (
-                                <span className="text-muted-foreground font-normal">Disponible</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-2.5 text-right">
-                              {hasDup ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleOpenDuplicateModal(entry);
-                                  }}
-                                  className="h-7 text-xs px-2.5 border-red-500/40 text-red-600 hover:bg-red-500/10"
-                                >
-                                  <Edit className="w-3 h-3 mr-1" />
-                                  Corriger
-                                </Button>
-                              ) : (
-                                <span className="text-muted-foreground text-xs">—</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              <Tableau
+                nom="Suite des numéros RMB"
+                colonnes={colonnesSuite}
+                lignes={filteredRmbSequence}
+                cle={(e) => String(e.num)}
+                unite={["numéro", "numéros"]}
+                alerte={(e) => e.doublons.length > 0}
+                vide="Aucun numéro ne correspond à ces critères."
+                filtre={`${rmbFilterMode}${rmbSearchTerm}`}
+              />
             </Card>
           </div>
         )}
@@ -2589,7 +2262,7 @@ const Rapports = () => {
           <div className="space-y-4 sm:space-y-6">
             <Alert variant="destructive">
               <AlertDescription className="text-xs sm:text-sm">
-                {duplicateRMBs.length} numéro(s) RMB sont utilisés plusieurs fois.
+                {duplicateCount} numéro(s) RMB sont utilisés plusieurs fois.
               </AlertDescription>
             </Alert>
 
@@ -2611,7 +2284,7 @@ const Rapports = () => {
                       handleOpenDuplicateModal({
                         num: parseInt(rmb.replace(/\D/g, ""), 10) || 0,
                         rmbFormatted: rmb,
-                        items: parcelles.map((p) => ({ ...p, _entityType: "parcelle" })),
+                        items: parcelles,
                       });
                     }}
                   >
@@ -2626,7 +2299,7 @@ const Rapports = () => {
                       <div className="flex justify-between items-start gap-2 mb-2">
                         <div>
                           <p className="font-medium text-xs sm:text-sm">
-                            Parcelle: {parcelle.numero}
+                            {parcelle._entityType === "hectare" ? `Hectare : ${parcelle.name}` : `Parcelle : ${parcelle.numero}`}
                             <span className="ml-2 text-xs text-muted-foreground">
                               {parcelle.hectares?.name || "N/A"}
                             </span>
@@ -2692,10 +2365,10 @@ const Rapports = () => {
                 <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg space-y-1.5">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
                     <ListOrdered className="w-4 h-4 shrink-0" />
-                    <span>Numéros manquants dans la suite logique (suggérés pour combler les trous) :</span>
+                    <span>Numéros libres que vous pouvez utiliser :</span>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Cliquez sur un numéro manquant pour l'assigner à l'élément de votre choix :
+                    Cliquez sur un numéro pour l'assigner à l'élément de votre choix :
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {missingRmbSuggestions.map((sug) => (
@@ -2731,7 +2404,7 @@ const Rapports = () => {
                 </h4>
 
                 {selectedDuplicateEntry.items?.map((item: any) => {
-                  const isParcelle = item._entityType === "parcelle" || item.hectare_id !== undefined || item.numero !== undefined;
+                  const isParcelle = item._entityType !== "hectare";
                   const currentVal = editedRmbValues[item.id] ?? item.rmb_number ?? selectedDuplicateEntry.rmbFormatted;
                   const isSaving = savingRmbId === item.id;
                   const hasChanged = currentVal.trim() !== (item.rmb_number || selectedDuplicateEntry.rmbFormatted).trim();
@@ -2766,8 +2439,8 @@ const Rapports = () => {
                         </div>
 
                         <div className="text-right text-xs text-muted-foreground">
-                          {item.surface && <span>{item.surface} m²</span>}
-                          {item.prix && <span className="ml-2 font-semibold text-foreground">• {Number(item.prix).toLocaleString()} USD</span>}
+                          {item.surface && <span>{item._entityType === "hectare" ? `${item.surface} ha` : `${item.surface} m²`}</span>}
+                          {Number(item.prix) > 0 && <span className="ml-2 font-semibold text-foreground">• {Number(item.prix).toLocaleString()} USD</span>}
                         </div>
                       </div>
 
@@ -2827,7 +2500,7 @@ const Rapports = () => {
                         {/* Raccourcis pour assigner un numéro manquant à cet élément précis */}
                         {missingRmbSuggestions.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-muted-foreground">
-                            <span>Assigner un trou :</span>
+                            <span>Choisir un numéro libre :</span>
                             {missingRmbSuggestions.slice(0, 6).map((sug) => (
                               <button
                                 key={sug}
@@ -2881,7 +2554,7 @@ const Rapports = () => {
                   </Badge>
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Enregistrez l'acquéreur, les quotas d'achat, l'emplacement cadastral et numérisez les pièces justificatives pour combler ce trou dans la suite logique.
+                  Enregistrez l'acquéreur, les quotas d'achat, l'emplacement cadastral et numérisez les pièces justificatives pour attribuer ce numéro.
                 </p>
               </div>
             </div>

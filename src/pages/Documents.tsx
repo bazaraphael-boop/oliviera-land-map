@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentUser } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Principal, Tableau } from "@/components/Tableau";
 import { Input } from "@/components/ui/input";
-import { Search, FileText, Upload, Download, Trash2, Calendar, Loader2 } from "lucide-react";
+import { Search, Upload, Download, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
@@ -368,88 +368,37 @@ const Documents = () => {
           </Button>
         </div>
 
-        {/* Documents Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredDocuments.map((doc) => (
-            <Card key={doc.id} className="p-6 hover:shadow-md transition-shadow">
-              <div className="flex items-start justify-between mb-4">
-                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <FileText className="w-6 h-6 text-primary" />
-                </div>
-                <div className="flex items-center gap-2">
-                  {doc.source === 'acheteur' ? (
-                    <span className="text-xs bg-blue-500/10 text-blue-500 px-2 py-1 rounded">
-                      Acheteur
-                    </span>
-                  ) : (
-                    <span className="text-xs bg-green-500/10 text-green-500 px-2 py-1 rounded">
-                      Parcelle
-                    </span>
+        <Tableau
+          nom="Documents"
+          lignes={filteredDocuments}
+          cle={(d) => `${d.source}-${d.id}`}
+          unite={["document", "documents"]}
+          filtre={searchTerm}
+          vide={searchTerm ? "Aucun document ne correspond à votre recherche." : "Aucun document pour le moment. Ajoutez le premier avec « Nouveau Document »."}
+          colonnes={[
+            { titre: "Document", tri: (d) => d.title, rendu: (d) => <Principal detail={d.notes}>{d.title}</Principal> },
+            { titre: "Type", tri: (d) => d.type, rendu: (d) => d.type },
+            { titre: "Concerne", tri: (d) => d.source, rendu: (d) => (d.source === "acheteur" ? "Un acheteur" : "Une parcelle") },
+            { titre: "Ajouté le", className: "whitespace-nowrap", tri: (d) => d.created_at, rendu: (d) => new Date(d.created_at).toLocaleDateString("fr-FR") },
+            {
+              titre: "Actions", action: true,
+              rendu: (d) => (
+                <>
+                  {(d.file_url || d.file_path) && (
+                    <Button variant="outline" size="sm" className="h-9 gap-2" disabled={downloadingId === d.id} onClick={() => handleDownloadUnified(d)}>
+                      {downloadingId === d.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                      Télécharger
+                    </Button>
                   )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDeleteDocument(doc)}
-                    title="Supprimer ce document"
-                  >
-                    <Trash2 className="w-4 h-4 text-destructive" />
+                  <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-destructive"
+                    onClick={() => handleDeleteDocument(d)} aria-label={`Supprimer ${d.title}`} title="Supprimer">
+                    <Trash2 className="h-4 w-4" />
                   </Button>
-                </div>
-              </div>
-
-              <h3 className="font-semibold text-foreground mb-2">
-                {doc.title}
-              </h3>
-
-              <div className="space-y-2 text-sm">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <FileText className="w-4 h-4" />
-                  <span>{doc.type}</span>
-                </div>
-
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Calendar className="w-4 h-4" />
-                  <span>{new Date(doc.created_at).toLocaleDateString()}</span>
-                </div>
-
-                {doc.notes && (
-                  <p className="text-xs text-muted-foreground mt-2 italic">
-                    {doc.notes}
-                  </p>
-                )}
-              </div>
-
-              {(doc.file_url || doc.file_path) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full mt-4 gap-1.5"
-                  disabled={downloadingId === doc.id}
-                  onClick={() => handleDownloadUnified(doc)}
-                >
-                  {downloadingId === doc.id ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                  ) : (
-                    <Download className="w-4 h-4 text-primary" />
-                  )}
-                  <span>Télécharger</span>
-                </Button>
-              )}
-            </Card>
-          ))}
-        </div>
-
-        {filteredDocuments.length === 0 && (
-          <div className="text-center py-12">
-            <FileText className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-foreground mb-2">
-              Aucun document trouvé
-            </h3>
-            <p className="text-muted-foreground">
-              Commencez par ajouter votre premier document
-            </p>
-          </div>
-        )}
+                </>
+              ),
+            },
+          ]}
+        />
 
         {/* Dialog Nouveau Document */}
         <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>

@@ -14,6 +14,7 @@ import {
   ChevronDown, ChevronUp, UserCheck
 } from "lucide-react";
 import { toast } from "sonner";
+import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -89,7 +90,7 @@ const Hectares = () => {
   const [duplicatesReportOpen, setDuplicatesReportOpen] = useState(false);
   const [parcelleCountByHectare, setParcelleCountByHectare] = useState<{ [key: string]: number }>({});
   const [parcelleFilter, setParcelleFilter] = useState<"all" | "vendu" | "disponible">("all");
-  const [parcelleViewMode, setParcelleViewMode] = useState<"grid" | "table">("grid");
+  const [parcelleViewMode, setParcelleViewMode] = useState<"grid" | "table">("table");
 
   // Détection des acquéreurs
   const { buyers } = useBuyerDetection();
@@ -1621,87 +1622,27 @@ const Hectares = () => {
 
                   {/* VUE TABLEAU DES PARCELLES */}
                   {parcelleViewMode === "table" && (
-                    <div className="overflow-x-auto rounded-xl border border-border bg-card">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="border-b border-border bg-muted/50">
-                            <th className="text-left px-3 py-2.5 font-semibold text-foreground">Parcelle</th>
-                            <th className="text-left px-3 py-2.5 font-semibold text-foreground">Surface & Quota</th>
-                            <th className="text-center px-3 py-2.5 font-semibold text-foreground">Statut</th>
-                            <th className="text-left px-3 py-2.5 font-semibold text-foreground">Concessionnaire</th>
-                            <th className="text-left px-3 py-2.5 font-semibold text-foreground">RMB</th>
-                            <th className="px-3 py-2.5 w-16"></th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {displayedParcelles.map((parcelle) => {
-                            const isVendu = parcelle?.status === "vendu";
-                            const hasDuplicateRMB = parcelle?.rmb_number && duplicateRMBs.includes(parcelle.rmb_number);
-                            let mergedCount = 1;
-                            if (parcelle?.merged_group_id && parcelle?.is_merge_primary) {
-                              mergedCount = parcelles.filter((p) => p?.merged_group_id === parcelle.merged_group_id).length;
-                            } else {
-                              mergedCount = Math.max(1, Math.ceil((parcelle?.surface || 600) / 600));
-                            }
-
-                            return (
-                              <tr key={parcelle.id} className="hover:bg-muted/40 transition-colors">
-                                <td className="px-3 py-2 font-bold text-foreground">
-                                  P. {parcelle.numero}
-                                </td>
-                                <td className="px-3 py-2 whitespace-nowrap">
-                                  <span>{parcelle.surface || (mergedCount * 600)} m²</span>
-                                  {mergedCount > 1 && (
-                                    <span className="ml-1 text-[10px] font-bold text-primary">
-                                      ({mergedCount} p.)
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="px-3 py-2 text-center whitespace-nowrap">
-                                  <Badge
-                                    variant="outline"
-                                    className={`text-[10px] px-1.5 py-0 font-semibold ${
-                                      isVendu
-                                        ? "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-300"
-                                        : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-300"
-                                    }`}
-                                  >
-                                    {isVendu ? "Vendue" : "Libre"}
-                                  </Badge>
-                                </td>
-                                <td className="px-3 py-2 whitespace-nowrap font-medium text-foreground">
-                                  {isVendu ? (parcelle.buyer_name || "—") : <span className="text-muted-foreground italic">Disponible</span>}
-                                </td>
-                                <td className="px-3 py-2 whitespace-nowrap">
-                                  {parcelle.rmb_number ? (
-                                    hasDuplicateRMB ? (
-                                      <span className="font-bold text-red-600 bg-red-500/10 px-1.5 py-0.5 rounded border border-red-500/20 inline-flex items-center gap-1">
-                                        <AlertTriangle className="w-3 h-3" />
-                                        {parcelle.rmb_number}
-                                      </span>
-                                    ) : (
-                                      <span className="font-mono text-foreground">{parcelle.rmb_number}</span>
-                                    )
-                                  ) : (
-                                    <span className="text-muted-foreground">—</span>
-                                  )}
-                                </td>
-                                <td className="px-3 py-2 text-right">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-6 px-2 text-xs"
-                                    onClick={() => handleParcelleClick(parcelle.numero)}
-                                  >
-                                    Détails
-                                  </Button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                    <Tableau
+                      nom={`Parcelles de ${selectedHectare?.name}`}
+                      colonnes={[
+                        { titre: "Parcelle", tri: (p) => p.numero, rendu: (p) => <Principal>{p.numero}</Principal> },
+                        { titre: "Surface (m²)", nombre: true, tri: (p) => Number(p.surface || 600), rendu: (p) => montant(p.surface || 600) },
+                        { titre: "Acheteur", tri: (p) => p.buyer_name, cacheeSurTelephone: (p) => !p.buyer_name, rendu: (p) => p.buyer_name || <Rien /> },
+                        {
+                          titre: "Numéro RMB", tri: (p) => p.rmb_number, cacheeSurTelephone: (p) => !p.rmb_number,
+                          rendu: (p) => !p.rmb_number ? <Rien /> : duplicateRMBs.includes(p.rmb_number)
+                            ? <Etat couleur="rouge">{p.rmb_number}, utilisé plusieurs fois</Etat> : p.rmb_number,
+                        },
+                        { titre: "État", tri: (p) => p.status, rendu: (p) => p.status === "vendu" ? <Etat couleur="bleu">Vendue</Etat> : <Etat couleur="vert">Disponible</Etat> },
+                        { titre: "Action", action: true, rendu: (p) => <Button variant="outline" size="sm" className="h-9" onClick={() => handleParcelleClick(p.numero)}>Ouvrir</Button> },
+                      ] as Colonne<any>[]}
+                      lignes={displayedParcelles}
+                      cle={(p) => p.id}
+                      unite={["parcelle", "parcelles"]}
+                      onLigne={(p) => handleParcelleClick(p.numero)}
+                      vide="Aucune parcelle dans cette liste."
+                      filtre={parcelleFilter}
+                    />
                   )}
 
                   {displayedParcelles.length === 0 && (
@@ -2043,7 +1984,7 @@ const Hectares = () => {
                               <div>
                                 <div className="font-semibold">Parcelle #{parcelle.numero}</div>
                                 <div className="text-xs text-muted-foreground">
-                                  {parcelle.surface} m² • {parcelle.prix?.toLocaleString()} FCFA
+                                  {parcelle.surface} m² • {parcelle.prix?.toLocaleString()} USD
                                 </div>
                               </div>
                             </div>
@@ -2096,13 +2037,13 @@ const Hectares = () => {
                                     <div>
                                       <span className="text-muted-foreground">Payé:</span>
                                       <span className="ml-2 font-medium text-green-600">
-                                        {parcelle.amount_paid?.toLocaleString()} FCFA
+                                        {parcelle.amount_paid?.toLocaleString()} USD
                                       </span>
                                     </div>
                                     <div>
                                       <span className="text-muted-foreground">Restant:</span>
                                       <span className="ml-2 font-medium text-orange-600">
-                                        {parcelle.remaining_amount?.toLocaleString()} FCFA
+                                        {parcelle.remaining_amount?.toLocaleString()} USD
                                       </span>
                                     </div>
                                   </>

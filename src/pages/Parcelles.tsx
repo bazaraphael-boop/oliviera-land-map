@@ -15,6 +15,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { Etat, montant, Principal, Rien, Tableau, type Colonne } from "@/components/Tableau";
+import { LayoutGrid, LayoutList } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -1034,8 +1036,76 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
     return styles[status as keyof typeof styles] || styles.disponible;
   };
 
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   // L'emplacement n'est utile que dans les vues qui mélangent les rattachements
   const showLocation = selectedHectare === "all" || selectedHectare === "assigned";
+
+  const estGratuite = (p: any) => p.sale_type === "onereux" || p.sale_type === "onéreux";
+  const prixARenseigner = (p: any) => p.sale_type === "a_renseigner" || (p.status === "vendu" && !p.sale_type);
+  const menuParcelle = (parcelle: any) => (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 shrink-0 text-muted-foreground hover:text-foreground"
+            aria-label={`Actions pour la parcelle ${parcelle.numero}`}
+          >
+            <MoreVertical className="w-4 h-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuItem onClick={() => handleEdit(parcelle)} className="gap-2 cursor-pointer text-sm">
+            <Edit className="w-3.5 h-3.5 text-muted-foreground" />
+            <span>Modifier les détails</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => handleOpenReassignModal(parcelle)} className="gap-2 cursor-pointer text-sm">
+            <ArrowLeftRight className="w-3.5 h-3.5 text-muted-foreground" />
+            <span>Changer l'affectation</span>
+          </DropdownMenuItem>
+          {parcelle.status === "vendu" && parcelle.remaining_amount > 0 && !estGratuite(parcelle) && (
+            <DropdownMenuItem onClick={() => handleAddPayment(parcelle)} className="gap-2 cursor-pointer text-sm">
+              <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Ajouter un paiement</span>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => handleDelete(parcelle.id)}
+            className="gap-2 text-destructive cursor-pointer text-sm focus:text-destructive"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Supprimer</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+  );
+  const colonnesParcelles: Colonne<any>[] = [
+    { titre: "Parcelle", tri: (p) => p.numero, rendu: (p) => (
+      <Principal detail={[
+        p.rmb_number && p.rmb_number !== p.numero ? p.rmb_number : null,
+        showLocation ? p.hectares?.name || "Parcelle seule" : null,
+      ].filter(Boolean).join(", ")}>{p.numero}</Principal>
+    ) },
+    { titre: "Surface (m²)", nombre: true, tri: (p) => Number(p.surface || 0), rendu: (p) => montant(p.surface) },
+    { titre: "Acheteur", tri: (p) => p.buyer_name, cacheeSurTelephone: (p) => !p.buyer_name, rendu: (p) => p.buyer_name || <Rien /> },
+    { titre: "État", tri: (p) => p.status, rendu: (p) => <Etat couleur={p.status === "vendu" ? "bleu" : p.status === "reserve" ? "orange" : "vert"}>{getStatusStyle(p.status).label}</Etat> },
+    {
+      titre: "Prix (USD)", nombre: true,
+      tri: (p) => (estGratuite(p) || prixARenseigner(p) ? null : Number(p.prix || 0)),
+      rendu: (p) => estGratuite(p) ? <span className="text-muted-foreground">Gratuit</span>
+        : prixARenseigner(p) ? <span className="text-amber-700 dark:text-amber-400">À renseigner</span>
+        : Number(p.prix) ? montant(p.prix) : <Rien />,
+    },
+    {
+      titre: "Reste (USD)", nombre: true,
+      tri: (p) => (estGratuite(p) ? null : Number(p.remaining_amount) || null),
+      cacheeSurTelephone: (p) => estGratuite(p) || !Number(p.remaining_amount),
+      rendu: (p) => !estGratuite(p) && Number(p.remaining_amount) > 0
+        ? <strong className="font-semibold text-destructive">{montant(p.remaining_amount)}</strong> : <Rien />,
+    },
+    { titre: "Actions", action: true, rendu: menuParcelle },
+  ];
 
   if (loading) {
     return (
@@ -1120,6 +1190,16 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
             />
           </div>
 
+          <div className="hidden shrink-0 rounded-lg border border-border bg-card p-1 sm:flex" role="group" aria-label="Présentation">
+            {([["table", "Tableau", LayoutList], ["cards", "Cartes", LayoutGrid]] as const).map(([mode, nom, Icone]) => (
+              <button key={mode} type="button" aria-pressed={viewMode === mode} onClick={() => setViewMode(mode)}
+                className={`flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
+                  viewMode === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>
+                <Icone className="h-3.5 w-3.5" aria-hidden="true" />{nom}
+              </button>
+            ))}
+          </div>
+
           {/* Sélecteur de tri / classement de la suite logique RMB */}
           <Select value={sortBy} onValueChange={(val: any) => setSortBy(val)}>
             <SelectTrigger className="w-full sm:w-[200px] shrink-0 bg-card" aria-label="Ordre d'affichage">
@@ -1170,6 +1250,22 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
           )}
         </div>
 
+        {viewMode === "table" ? (
+          filteredParcelles.length > 0 && (
+            <div aria-busy={listLoading} className={listLoading ? "pointer-events-none opacity-50" : ""}>
+              <Tableau
+                nom="Parcelles"
+                colonnes={colonnesParcelles}
+                lignes={filteredParcelles}
+                cle={(p) => p.id}
+                unite={["parcelle", "parcelles"]}
+                selection={{ choisie: (p) => selectedIds.has(p.id), basculer: (p) => toggleSelected(p.id), libelle: (p) => `Sélectionner la parcelle ${p.numero}` }}
+                vide={null}
+                filtre={`${selectedHectare}${sortBy}${deferredSearchTerm}`}
+              />
+            </div>
+          )
+        ) : (
         <div
           aria-busy={listLoading}
           className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity ${listLoading ? "opacity-50 pointer-events-none" : ""}`}
@@ -1216,42 +1312,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
                     <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} aria-hidden="true" />
                     {status.label}
                   </span>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="-mr-2 -mt-1 h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-                        aria-label={`Actions pour la parcelle ${parcelle.numero}`}
-                      >
-                        <MoreVertical className="w-4 h-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-52">
-                      <DropdownMenuItem onClick={() => handleEdit(parcelle)} className="gap-2 cursor-pointer text-xs">
-                        <Edit className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>Modifier les détails</span>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => handleOpenReassignModal(parcelle)} className="gap-2 cursor-pointer text-xs">
-                        <ArrowLeftRight className="w-3.5 h-3.5 text-muted-foreground" />
-                        <span>Changer l'affectation</span>
-                      </DropdownMenuItem>
-                      {parcelle.status === "vendu" && parcelle.remaining_amount > 0 && !isGratuit && (
-                        <DropdownMenuItem onClick={() => handleAddPayment(parcelle)} className="gap-2 cursor-pointer text-xs">
-                          <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Ajouter un paiement</span>
-                        </DropdownMenuItem>
-                      )}
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => handleDelete(parcelle.id)}
-                        className="gap-2 text-destructive cursor-pointer text-xs focus:text-destructive"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Supprimer</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <div className="-mr-2 -mt-1">{menuParcelle(parcelle)}</div>
                 </div>
 
                 {/* Acquéreur */}
@@ -1311,7 +1372,8 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
             );
           })}
         </div>
-        
+        )}
+
         {selectedIds.size > 0 && (
           <div
             className="sticky bottom-4 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card/95 backdrop-blur px-3 py-2.5 shadow-lg"
@@ -1378,7 +1440,7 @@ Attention : ${sold} d'entre elles sont vendues, avec leur acquéreur et leurs pa
           </div>
         )}
 
-        {filteredParcelles.length > displayLimit && (
+        {viewMode === "cards" && filteredParcelles.length > displayLimit && (
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-6 pt-4 border-t border-border">
             <p className="text-xs text-muted-foreground">
               Affichage de <span className="font-semibold text-foreground">{Math.min(displayLimit, filteredParcelles.length)}</span> sur{" "}

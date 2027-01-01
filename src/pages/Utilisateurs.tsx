@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Search, UserPlus, Shield, User, Mail, Calendar, Eye, Edit, Trash, FileText, MapPin, Users, Settings, CheckCircle2, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { Principal, Rien, Tableau } from "@/components/Tableau";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import PageHeader from "@/components/PageHeader";
 import {
@@ -513,169 +514,113 @@ const Utilisateurs = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4">
-          {filteredUsers.map((user) => {
-            const role = getUserRole(user);
-            const badge = getRoleBadge(role);
-
-            return (
-              <Card key={user.id} className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start gap-4 flex-1">
-                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-                      <User className="w-6 h-6 text-primary" />
-                    </div>
-
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-lg font-semibold text-foreground">
-                          {user.full_name || "Utilisateur"}
-                        </h3>
-                        <div className="flex items-center gap-1">
-                          {badge.icon && <badge.icon className="w-3 h-3" />}
-                          <span
-                            className={`text-xs px-2 py-1 rounded border ${badge.style}`}
-                          >
-                            {badge.label}
-                          </span>
+        <Tableau
+          nom="Utilisateurs"
+          lignes={filteredUsers}
+          cle={(u) => u.id}
+          unite={["utilisateur", "utilisateurs"]}
+          filtre={searchTerm}
+          vide="Aucun utilisateur ne correspond à votre recherche."
+          colonnes={[
+            { titre: "Utilisateur", tri: (u) => u.full_name, rendu: (u) => <Principal detail={u.email}>{u.full_name || "Sans nom"}{u.id === currentUserId && <span className="font-normal text-muted-foreground"> (vous)</span>}</Principal> },
+            { titre: "Téléphone", className: "whitespace-nowrap", cacheeSurTelephone: (u) => !u.phone, rendu: (u) => u.phone || <Rien /> },
+            { titre: "Organisation", tri: (u) => u.organization, cacheeSurTelephone: (u) => !u.organization, rendu: (u) => u.organization || <Rien /> },
+            { titre: "Inscrit le", className: "whitespace-nowrap", tri: (u) => u.created_at, rendu: (u) => new Date(u.created_at).toLocaleDateString("fr-FR") },
+            {
+              titre: "Rôle",
+              tri: (u) => getRoleBadge(getUserRole(u)).label,
+              rendu: (user) => {
+                const role = getUserRole(user);
+                // On ne change pas son propre rôle : le risque serait de perdre l'accès.
+                if (user.id === currentUserId) return getRoleBadge(role).label;
+                return (
+                  <Select
+                    value={role}
+                    onValueChange={(value) => handleRoleChange(user.id, value)}
+                  >
+                    <SelectTrigger className="h-9 w-40" aria-label={`Rôle de ${user.full_name || user.email}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="user">
+                        <div className="flex items-center gap-2">
+                          <User className="w-4 h-4" />
+                          <span>Utilisateur</span>
                         </div>
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Mail className="w-4 h-4" />
-                          <span>{user.email}</span>
+                      </SelectItem>
+                      <SelectItem value="moderator">
+                        <div className="flex items-center gap-2">
+                          <Shield className="w-4 h-4" />
+                          <span>Modérateur</span>
                         </div>
-
-                        {user.phone && (
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <span>📱 {user.phone}</span>
-                          </div>
-                        )}
-
-                        {user.organization && (
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <span>🏢 {user.organization}</span>
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                          <Calendar className="w-4 h-4" />
-                          <span>
-                            Inscrit le{" "}
-                            {new Date(user.created_at).toLocaleDateString()}
-                          </span>
+                      </SelectItem>
+                      <SelectItem value="admin">
+                        <div className="flex items-center gap-2">
+                          <Shield className="w-4 h-4 text-red-500" />
+                          <span>Admin</span>
                         </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {user.id !== currentUserId && (
-                      <>
-                        <Select
-                          value={role}
-                          onValueChange={(value) => handleRoleChange(user.id, value)}
-                        >
-                          <SelectTrigger className="w-[150px]">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="user">
-                              <div className="flex items-center gap-2">
-                                <User className="w-4 h-4" />
-                                <span>Utilisateur</span>
-                              </div>
-                            </SelectItem>
-                            <SelectItem value="moderator">
-                              <div className="flex items-center gap-2">
-                                <Shield className="w-4 h-4" />
-                                <span>Modérateur</span>
-                              </div>
-                            </SelectItem>
-                            <SelectItem value="admin">
-                              <div className="flex items-center gap-2">
-                                <Shield className="w-4 h-4 text-red-500" />
-                                <span>Admin</span>
-                              </div>
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-
-                        <Dialog open={selectedUserId === user.id} onOpenChange={(open) => setSelectedUserId(open ? user.id : null)}>
-                          <DialogTrigger asChild>
-                            <Button variant="outline" size="sm" className="gap-2">
-                              <Settings className="h-4 w-4" />
-                              Permissions
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-                            <DialogHeader>
-                              <DialogTitle>Gérer les permissions de {user.full_name}</DialogTitle>
-                              <DialogDescription>
-                                Sélectionnez les permissions individuelles pour cet utilisateur
-                              </DialogDescription>
-                            </DialogHeader>
-                            <div className="space-y-3 mt-4">
-                              {permissions.map((permission) => {
-                                const isEnabled = hasPermission(user, permission.code);
-                                return (
-                                  <div key={permission.code} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
-                                    <div className="flex items-center h-5">
-                                      <input
-                                        type="checkbox"
-                                        checked={isEnabled}
-                                        onChange={(e) => handlePermissionToggle(user.id, permission.code, e.target.checked)}
-                                        className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
-                                      />
-                                    </div>
-                                    <div className="flex-1">
-                                      <label className="text-sm font-medium text-foreground cursor-pointer">
-                                        {permission.label}
-                                      </label>
-                                      {permission.description && (
-                                        <p className="text-xs text-muted-foreground mt-0.5">
-                                          {permission.description}
-                                        </p>
-                                      )}
-                                    </div>
-                                    {isEnabled ? (
-                                      <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
-                                    ) : (
-                                      <XCircle className="h-5 w-5 text-muted-foreground flex-shrink-0" />
-                                    )}
-                                  </div>
-                                );
-                              })}
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                );
+              },
+            },
+            {
+              titre: "Permissions", action: true,
+              cacheeSurTelephone: (u) => u.id === currentUserId,
+              rendu: (user) => user.id !== currentUserId && (
+                <Dialog open={selectedUserId === user.id} onOpenChange={(open) => setSelectedUserId(open ? user.id : null)}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-9 gap-2">
+                      <Settings className="h-4 w-4" />
+                      Permissions
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+                    <DialogHeader>
+                      <DialogTitle>Gérer les permissions de {user.full_name}</DialogTitle>
+                      <DialogDescription>
+                        Sélectionnez les permissions individuelles pour cet utilisateur
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3 mt-4">
+                      {permissions.map((permission) => {
+                        const isEnabled = hasPermission(user, permission.code);
+                        return (
+                          <div key={permission.code} className="flex items-start gap-3 p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
+                            <div className="flex items-center h-5">
+                              <input
+                                type="checkbox"
+                                checked={isEnabled}
+                                onChange={(e) => handlePermissionToggle(user.id, permission.code, e.target.checked)}
+                                className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
+                              />
                             </div>
-                          </DialogContent>
-                        </Dialog>
-                      </>
-                    )}
-
-                    {user.id === currentUserId && (
-                      <span className="text-sm text-muted-foreground px-3 py-2 bg-muted rounded">
-                        Vous
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-
-        {filteredUsers.length === 0 && (
-          <div className="text-center py-12">
-            <User className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-foreground mb-2">
-              Aucun utilisateur trouvé
-            </h3>
-            <p className="text-muted-foreground">
-              Aucun utilisateur ne correspond à votre recherche
-            </p>
-          </div>
-        )}
+                            <div className="flex-1">
+                              <label className="text-sm font-medium text-foreground cursor-pointer">
+                                {permission.label}
+                              </label>
+                              {permission.description && (
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  {permission.description}
+                                </p>
+                              )}
+                            </div>
+                            {isEnabled ? (
+                              <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
+                            ) : (
+                              <XCircle className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              ),
+            },
+          ]}
+        />
       </div>
     </div>
   );
