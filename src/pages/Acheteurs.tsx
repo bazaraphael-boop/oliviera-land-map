@@ -1,4 +1,5 @@
-import { MODES, PastilleMode } from "@/components/ModeAcquisition";
+import { Pencil } from "lucide-react";
+import { ModeModifiable, MODES, PastilleMode } from "@/components/ModeAcquisition";
 import { lireVentes, modeDe, typePaiement, sansPrix, type Mode } from "@/lib/typeVente";
 import { useEffect, useState, useMemo, useDeferredValue } from "react";
 import { useNavigate } from "react-router-dom";
@@ -1500,11 +1501,26 @@ const Acheteurs = () => {
     {
       titre: "Acquisition",
       tri: (a) => modesDe(a).map(([m]) => MODES[m].nom).join(),
-      rendu: (a) => (
-        <span className="inline-flex flex-wrap gap-1">
-          {modesDe(a).map(([m, n], _, tous) => <PastilleMode key={m} mode={m}>{MODES[m].nom}{tous.length > 1 && ` (${n})`}</PastilleMode>)}
-        </span>
-      ),
+      rendu: (a) => {
+        // Un seul terrain : le mode se change ici. Plusieurs : chacun se change dans la fiche de l'acheteur.
+        const [terrain, autre] = [...a.parcelles, ...a.hectares];
+        if (terrain && !autre) {
+          const nom = "numero" in terrain ? `Parcelle ${terrain.numero}` : terrain.name;
+          return <ModeModifiable type={"numero" in terrain ? "parcelle" : "hectare"} terrain={terrain} nom={`${nom}, ${a.buyer_name}`} onFait={loadAcheteurs} />;
+        }
+        return (
+          <button type="button" onClick={() => handleShowDetails(a)} title="Ouvrir la fiche pour changer le mode de chaque terrain"
+            aria-label={`Changer le mode d'acquisition des terrains de ${a.buyer_name}`}
+            className="group/mode inline-flex flex-wrap gap-1 rounded-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {modesDe(a).map(([m, n], _, tous) => (
+              <PastilleMode key={m} mode={m}>
+                {MODES[m].nom}{tous.length > 1 && ` (${n})`}
+                <Pencil aria-hidden className="h-3 w-3 opacity-50 group-hover/mode:opacity-100" />
+              </PastilleMode>
+            ))}
+          </button>
+        );
+      },
     },
     {
       titre: "Payé (USD)", nombre: true,
